@@ -50,7 +50,7 @@ Full HD renders produced by this pipeline live in the [GitHub Release](https://g
 | Video | Theme | Runtime | Download |
 |---|---|---|---|
 | **Video 01** | Simulation hypothesis, 3D world-space shader peel, nested cosmos | 34.00 s · 1020 frames | [`video_01.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_01.mp4) · 219 MiB |
-| **Video 02** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 127 MiB |
+| **Video 02** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 91 MiB |
 
 ### Video 01
 
@@ -76,13 +76,13 @@ An astronaut wades across a shallow alien ocean toward wreckage, recovers a flig
   <img src="videos/video_02/assets/gallery/contact_sheet.jpg" alt="Video 02 4x4 Contact Sheet" width="100%"/>
 </div>
 
-| F0012 | F0223 | F0365 | F0506 |
+| F0012 | F0223 | F0365 | F0555 |
 |---|---|---|---|
-| ![Video 02 F0012](videos/video_02/assets/gallery/act1_ramp.jpg) | ![Video 02 F0223](videos/video_02/assets/gallery/act1_wave.jpg) | ![Video 02 F0365](videos/video_02/assets/gallery/act2_blackbox.jpg) | ![Video 02 F0506](videos/video_02/assets/gallery/act2_sprint.jpg) |
+| ![Video 02 F0012](videos/video_02/assets/gallery/act1_ramp.jpg) | ![Video 02 F0223](videos/video_02/assets/gallery/act1_wave.jpg) | ![Video 02 F0365](videos/video_02/assets/gallery/act2_blackbox.jpg) | ![Video 02 F0555](videos/video_02/assets/gallery/act2_sprint.jpg) |
 
-| F0723 | F0781 | F0804 | F0968 |
+| F0723 | F0775 | F0808 | F0885 |
 |---|---|---|---|
-| ![Video 02 F0723](videos/video_02/assets/gallery/act3_sealing.jpg) | ![Video 02 F0781](videos/video_02/assets/gallery/act3_cockpit.jpg) | ![Video 02 F0804](videos/video_02/assets/gallery/act3_ignition.jpg) | ![Video 02 F0968](videos/video_02/assets/gallery/act3_ascent.jpg) |
+| ![Video 02 F0723](videos/video_02/assets/gallery/act3_sealing.jpg) | ![Video 02 F0775](videos/video_02/assets/gallery/act3_cockpit.jpg) | ![Video 02 F0808](videos/video_02/assets/gallery/act3_ignition.jpg) | ![Video 02 F0885](videos/video_02/assets/gallery/act3_ascent.jpg) |
 
 ---
 

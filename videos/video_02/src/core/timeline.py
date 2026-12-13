@@ -4,7 +4,7 @@ from math import *
 
 from src.config import PREVIEW_FRAMES as FRAMES
 
-PULSE = ((0, 84), (10, 112), (14, 142), (20, 165), (26, 178), (36, 178))
+PULSE = ((0, 84), (7, 108), (12, 134), (17.5, 158), (19.5, 172), (24.5, 178), (36, 178))
 
 
 def smooth(a, b, t):
@@ -34,26 +34,29 @@ def beats(t):
 
 
 def surge(t):
+    """Y-coordinate of the mega-wave core wall approaching toward the lander at y=0."""
     return path(
         t,
-        (0, 4900),
-        (4, 3200),
-        (9, 1150),
-        (14, 525),
-        (21, 198),
-        (24, 84),
-        (26, 49),
-        (33, -110),
+        (0, 4400),
+        (4, 2900),
+        (9, 1080),
+        (14, 530),
+        (18.5, 365),
+        (22.5, 225),
+        (24.5, 168),
+        (26.4, 128),
+        (30.5, 22),
+        (33.5, -95),
         (36, -210),
     )
 
 
 def height(t):
-    return 2.65 + 25 * max(0, t - 26.4) ** 2 + 51 * smooth(31, 32.22, t)
+    return 2.65 + 24.5 * max(0, t - 26.4) ** 2 + 65 * smooth(30.6, 32.3, t)
 
 
 def flight_y(t):
-    return -318 * smooth(27.4, 32.28, t)
+    return -310 * smooth(27.8, 32.6, t)
 
 
 def pose(t):
@@ -61,4 +64,4 @@ def pose(t):
     from src.scenes.act2_sprint import sprint
     from src.scenes.act3_launch import launch
 
-    return (wade if t < 10 else sprint if t < 23 else launch)(t)
+    return (wade if t < 10 else sprint if t < 23.2 else launch)(t)

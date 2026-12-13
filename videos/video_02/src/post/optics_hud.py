@@ -1,4 +1,4 @@
-"""Lens, atmosphere, visor glass droplets, flight telemetry HUD, and title typography.
+"""Lens, storm atmosphere, wind-whipped spray, visor droplets, crisis HUD, and title typography.
 
 Operates on float32 BGR display-referred frames (1920x1080).
 """
@@ -29,8 +29,8 @@ def haze(t):
         noise = rng.standard_normal((h, w), dtype="f")
         field += 0.72**i * cv.remap(
             noise,
-            (X + 29 * t) * (w / W),
-            (Y + 15 * t) * (h / H),
+            (X + 42 * t) * (w / W),
+            (Y + 18 * t) * (h / H),
             cv.INTER_CUBIC,
             borderMode=cv.BORDER_WRAP,
         )
@@ -46,130 +46,164 @@ def atmosphere(im, t, n):
     focal = lens * W / 36
     horizon = 540 + focal * tan(radians(pitch)) - (X - 960) * tan(radians(roll))
     d = Y - horizon
-    if t < 23.75 and not 11.5 < t < 12.8:
-        fog = np.exp(-abs(d + 9 + n * 8) / 54) * (0.26 + 0.07 * n)
-        if t > 14:
-            fog *= clip((abs(U) - 0.07) * 3) * 0.84
-        mix(im, [195, 188, 172], fog)
-    if t < 11.4 or 12.9 < t < 14.1:
+    eclipse = smooth(7.5, 23.5, t) * (1.0 - smooth(30.4, 32.8, t))
+
+    # Cold coastal storm mist hugging the horizon & blending the wave base into atmosphere
+    if t < 24.85 and not 11.5 < t < 12.8:
+        fog_band = np.exp(-abs(d + 12 + n * 16) / (68 + 38 * eclipse)) * (0.28 + 0.09 * n)
+        if 14.5 < t < 17.3 or 19.7 < t < 23.2:
+            fog_band *= clip((abs(U) - 0.05) * 2.5) * 0.85
+        mist_tone = [165 - 88 * eclipse, 162 - 84 * eclipse, 152 - 78 * eclipse]
+        mix(im, mist_tone, fog_band)
+
+    # Wreckage smoke column & red distress beacon glare when facing wreckage
+    looking_at_wreck = abs(yaw) < 42 and (t < 11.4 or 12.9 < t < 14.2 or 17.6 < t < 19.3)
+    if looking_at_wreck:
         l = 96 - y
-        if l > 1:
+        if l > 2:
             depth = l * cos(radians(pitch)) + (4.4 - z) * sin(radians(pitch))
-            cy = 540 + focal * tan(radians(pitch) - atan((4.4 - z) / l))
-            cx = 960 - (1.44 + x) * focal / depth + (cy - 540) * tan(radians(roll))
-            h = (horizon - Y) * l / focal
-            smoke = clip(0.49 + 0.19 * n) * np.exp(
-                -((X - cx - (2 + 0.6 * h) * focal / l) / (focal / l * (1.2 + 0.24 * abs(h)))) ** 2
-            )
-            mix(im, [27, 26, 25], smoke * clip(h * 0.85) * clip(1 - h / 15) * smooth(2, 7, l))
-            q = np.hypot(X - cx, Y - cy)
-            flash = 0.58 + 0.42 * max(0, cos(6 * t)) ** 4
-            halo = flash * (np.exp(-q / 26) * 0.85 + np.exp(-q / 6) * 2.2)
-            im += halo[:, :, None] * np.array([4, 10, 224], "f")
-            pathlight = (
-                np.exp(-abs(X - cx + n * 7) / 12)
-                * np.exp(-abs(d - 58) / 67)
-                * clip(d / 28)
-            )
-            im[:, :, 2] += flash * pathlight * clip(0.4 + n * 0.33) * 175
-    if 1 < t < 23 and not 11.2 < t < 14.7:
-        rng = np.random.default_rng(int(t * 15))
+            if depth > 2:
+                cy = 540 + focal * tan(radians(pitch) - atan((4.4 - z) / l))
+                cx = 960 - (1.44 + x) * focal / depth + (cy - 540) * tan(radians(roll))
+                h = (horizon - Y) * l / focal
+                smoke = clip(0.52 + 0.20 * n) * np.exp(
+                    -((X - cx - (2.4 + 0.65 * h) * focal / l) / (focal / l * (1.3 + 0.28 * abs(h)))) ** 2
+                )
+                mix(im, [20, 21, 22], smoke * clip(h * 0.85) * clip(1 - h / 16) * smooth(2, 7, l))
+                q = np.hypot(X - cx, Y - cy)
+                flash = 0.58 + 0.42 * max(0, cos(6 * t)) ** 4
+                halo = flash * (np.exp(-q / 28) * 0.90 + np.exp(-q / 6.5) * 2.3)
+                im += halo[:, :, None] * np.array([4, 10, 224], "f")
+                pathlight = (
+                    np.exp(-abs(X - cx + n * 7) / 13)
+                    * np.exp(-abs(d - 58) / 67)
+                    * clip(d / 28)
+                )
+                im[:, :, 2] += flash * pathlight * clip(0.45 + n * 0.33) * 185
+
+    # Organic wind-whipped storm spray streaks (outside cargo bay only, varied length/angle, soft blur!)
+    if 1.8 < t < 23.4 and not 11.4 < t < 12.7:
+        storm_lvl = smooth(3.0, 22.0, t)
+        count = int(180 + 540 * storm_lvl)
+        rng = np.random.default_rng(int(t * 24))
         spray = np.zeros_like(X)
-        for _ in range(950):
-            side = rng.choice([-1, 1])
-            a = rng.uniform(0, 1)
-            sx = 960 + side * (230 + 780 * a)
-            sy = 1090 - abs(rng.normal()) * a * 175
+        base_wx = (20.0 + 52.0 * storm_lvl) * (-1 if abs(yaw) > 90 else 1)
+        base_wy = -5.0 - 14.0 * storm_lvl
+        for _ in range(count):
+            sx = rng.uniform(-100, W + 100)
+            sy = rng.uniform(0, H)
+            length = rng.uniform(0.25, 1.95)
+            jitter = rng.uniform(-0.22, 0.22)
+            wx = base_wx * length * (1.0 + jitter)
+            wy = base_wy * length * (1.0 - jitter)
+            edge_bias = 0.25 + 0.75 * max(abs((sx - 960) / 960), max(0.0, (sy - 480) / 600))
+            alpha = rng.uniform(0.03, 0.20) * edge_bias * (0.4 + 0.75 * storm_lvl)
             cv.line(
                 spray,
                 (int(sx), int(sy)),
-                (int(sx + side * 5 * a), int(sy - 9 * a)),
-                rng.uniform(0.1, 0.95),
-                int(1 + rng.exponential(0.95)),
+                (int(sx + wx), int(sy + wy)),
+                alpha,
+                1,
+                cv.LINE_AA,
             )
-        mix(im, [249, 239, 232], cv.GaussianBlur(spray, (0, 0), 1.1))
-    if 26.4 <= t < 27.45:
-        base = 680 + 90 * np.sin(U * 6 + t * 4) + 54 * n
-        spray = clip((Y - base) * 0.012) * np.exp(-((Y - 752) / 239) ** 2) * clip(0.67 + n * 0.27)
-        mix(im, [252, 250, 242], spray * (1 - smooth(26.95, 27.45, t)))
-    if 27 < t < 32.9:
-        veil = smooth(27, 27.28, t) * (1 - smooth(32.44, 32.9, t))
-        mix(im, [216, 216, 197], clip((abs(U) - 0.22) * 0.85) * clip(n * 0.32 - 0.07) * 0.61 * veil)
-    if t < 5 or t > 32.7:
-        q = smooth(32.7, 33.36, t) if t > 30 else 1 - smooth(2, 5, t)
-        a = X - (1430 if t < 5 else 1410 + 45 * (t - 33))
-        b = Y - (-99 if t < 5 else -321)
+        spray = cv.GaussianBlur(spray, (0, 0), 1.8)
+        spray_col = [205 - 55 * eclipse, 204 - 52 * eclipse, 198 - 48 * eclipse]
+        mix(im, spray_col, spray)
+
+    # Subtle billowing mist rush at liftoff (leaves monster dark wave wall crisp behind the spacecraft!)
+    if 26.4 <= t < 27.9:
+        base = 740 + 70 * np.sin(U * 5.0 + t * 5.0) + 45 * n
+        veil = clip((Y - base) * 0.011) * np.exp(-((Y - 830) / 220) ** 2) * clip(0.50 + n * 0.25)
+        mix(im, [222, 234, 244], veil * 0.34 * (1.0 - smooth(26.9, 27.9, t)))
+
+    # Clean high-altitude backlit rim glow as ship slices past the 1,000m crest (NO blotchy spots on ship!)
+    if 29.8 < t < 33.2:
+        crest_pass = smooth(29.8, 31.4, t) * (1.0 - smooth(32.1, 33.2, t))
+        edge_mist = clip((abs(U) - 0.35) * 1.1) * 0.22 * crest_pass
+        mix(im, [208, 220, 228], edge_mist)
+
+    # Gargantua silhouette & pale gravitational lensing ring visible early and after orbital breakout
+    if t < 4.5 or t > 32.4:
+        q = smooth(32.4, 33.3, t) if t > 30 else 1.0 - smooth(1.8, 4.5, t)
+        a = X - (1430 if t < 5 else 1400 + 42 * (t - 33))
+        b = Y - (-99 if t < 5 else -315)
         r = np.hypot(a, b)
-        radius = 286 if t < 5 else 614
-        veil = clip(0.73 + n * 0.16) * q * clip((-d - 65) / 104)
-        mix(im, [82, 63, 49], clip((radius - r) * 0.66) * veil * (0.38 if t < 5 else 0.84))
+        radius = 286 if t < 5 else 610
+        veil = clip(0.72 + n * 0.16) * q * clip((-d - 65) / 104)
+        mix(im, [72, 58, 46], clip((radius - r) * 0.66) * veil * (0.36 if t < 5 else 0.86))
         ring = np.exp(-abs(r - radius) / 6) + 0.38 * np.exp(-abs(r - radius) / 36)
         streak = abs(b - (-a * 0.22 + radius * 0.71))
         ring += (np.exp(-streak / 2.1) + 0.29 * np.exp(-streak / 14)) * clip(
             (abs(a) - radius * 0.41) * 0.02
         )
-        im += np.array([67, 85, 99], "f") * (ring * veil)[:, :, None]
+        im += np.array([68, 86, 102], "f") * (ring * veil)[:, :, None]
 
 
 def bloom(im, t):
-    hot = clip((im - 208) / 46) ** 3
-    hot *= clip((im.max(2) - im.min(2) + 4) / 53)[:, :, None]
+    hot = clip((im - 205) / 48) ** 3
+    hot *= clip((im.max(2) - im.min(2) + 6) / 52)[:, :, None]
     if t >= 26.4:
-        ion = clip((im[:, :, 0] - 238) * 0.16) * clip((im[:, :, 0] - im[:, :, 2] - 5) / 18)
-        hot += ion[:, :, None] * np.array([3, 1.6, 0.5], "f")
-    for k, gain in [(4, 47), (17, 32), (55, 26)]:
+        ion = clip((im[:, :, 0] - 230) * 0.16) * clip((im[:, :, 0] - im[:, :, 2] - 4) / 18)
+        hot += ion[:, :, None] * np.array([3.2, 1.8, 0.6], "f")
+    for k, gain in [(4, 46), (17, 32), (55, 24)]:
         small = cv.resize(hot, (480, 270), interpolation=cv.INTER_AREA)
         im += gain * cv.resize(cv.GaussianBlur(small, (0, 0), k / 4), (W, H))
 
 
 def glass(im, t, n):
-    rain = smooth(4, 17, t)
+    rain = smooth(3.5, 21.0, t)
     rng = np.random.default_rng(366)
-    fog = clip((R - 0.72) * 0.36) * clip(0.6 + 0.22 * n) * (0.42 + 0.38 * sin(t * 4))
-    mix(im, [202, 198, 190], fog)
+    # Foggy breathing condensation around helmet visor edge rising with panic!
+    breath_fog = clip((R - 0.68) * 0.40) * clip(0.55 + 0.24 * n) * (0.35 + 0.48 * rain * (0.5 + 0.5 * sin(t * 5.2)))
+    mix(im, [178, 184, 188], breath_fog)
+
     depth = np.zeros_like(X)
-    for _ in range(int(195 + rain * 515)):
+    for _ in range(int(180 + rain * 580)):
         gx = rng.integers(W)
-        gy = int((rng.integers(H) + t * rng.uniform(0, 12)) % H)
-        r = int(min(7, 1 + rng.exponential(1.95)))
-        angle = rng.uniform(-14, 14)
-        if max(abs(U[gy, gx]), abs(V[gy, gx])) < 0.76:
+        gy = int((rng.integers(H) + t * rng.uniform(4, 24)) % H)
+        r = int(min(7, 1 + rng.exponential(1.85)))
+        angle = rng.uniform(-16, 16)
+        if max(abs(U[gy, gx]), abs(V[gy, gx])) < 0.72:
             continue
-        cv.ellipse(depth, (gx, gy), (r, round(r * 1.26)), angle, 0, 360, float(r), -1)
+        cv.ellipse(depth, (gx, gy), (r, round(r * 1.35)), angle, 0, 360, float(r), -1)
     depth = cv.GaussianBlur(depth, (0, 0), 1.3)
     dx = cv.Sobel(depth, -1, 1, 0)
     dy = cv.Sobel(depth, -1, 0, 1)
-    droplets = cv.remap(im, X - 0.65 * dx, Y - 0.76 * dy, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT)
-    droplets += np.clip(dy * 2, -14, 42)[:, :, None]
-    mix(im, droplets, clip(depth * 0.42) * 0.38)
+    droplets = cv.remap(im, X - 0.68 * dx, Y - 0.80 * dy, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT)
+    droplets += np.clip(dy * 2.2, -16, 44)[:, :, None]
+    mix(im, droplets, clip(depth * 0.45) * 0.42)
+
     rim = U**4 + V**4 * 0.51
-    im *= 1 - 0.88 * clip((rim - 1.013) * 34)[:, :, None]
-    im += np.exp(-abs(rim - 1.021) * 95)[:, :, None] * 42
+    im *= 1 - 0.90 * clip((rim - 1.015) * 34)[:, :, None]
+    im += np.exp(-abs(rim - 1.022) * 95)[:, :, None] * 34
 
 
 def hud(im, t):
     layer = Image.new("RGBA", (W, H))
     draw = ImageDraw.Draw(layer)
-    white = (222, 247, 251, 224)
-    red = (255, 56, 46, 249)
+    white = (220, 245, 250, 218)
+    amber = (255, 182, 68, 238)
+    red = (255, 52, 42, 250)
 
     def text(x, y, s, size=18, color=white, anchor="lm", style="mono"):
         font = ImageFont.truetype(find_font(style), size)
         draw.text(
-            (x, y), s, color, font, anchor=anchor, stroke_width=1, stroke_fill=(5, 12, 18, 129)
+            (x, y), s, color, font, anchor=anchor, stroke_width=1, stroke_fill=(4, 10, 16, 145)
         )
 
     if t >= 33.5:
-        im *= 1 - 0.967 * smooth(33.5, 34.61, t)
+        im *= 1 - 0.967 * smooth(33.5, 34.65, t)
         if t >= 34.15:
             text(960, 513, "T I D A L    H O R I Z O N", 83, (239, 244, 245, 255), "mm", "extralight")
             text(960, 629, "1 HR = 7 YRS", 21, (159, 186, 201, 255), "mm")
     elif t < 26.4:
         text(144, 78, "PLANET: MILLER  //  GRAVITY: 1.3G", 17)
         text(144, 104, "TIME DILATION: 1 HR = 7 YRS", 17)
-        text(960, 82, "00:%05.2f" % (36 - t), 43, red if t >= 24 else white, "mm")
+        t_col = red if t >= 17.4 else white
+        text(960, 82, "00:%05.2f" % (36 - t), 43, t_col, "mm")
+
         pulse = bpm(t)
-        col = white if pulse < 160 else red
+        col = white if pulse < 150 else red
         text(144, 961, str(pulse), 35, col)
         text(222, 966, "BPM", 17, col)
         pts = []
@@ -187,19 +221,27 @@ def hud(im, t):
             )
             pts.append((286 + i, round(963 - wave)))
         draw.line(pts, fill=col, width=2)
+
         y = pose(t)[0][1]
+        wave_dist = max(15, round(surge(t) - y - 55))
+        blink = int(t * 6) % 2 == 0
         if t < 12.48:
-            s = "BLACK BOX  ·  %02dm" % max(1, round(95 - y))
+            s, scol = "BLACK BOX  ·  %02dm" % max(1, round(95 - y)), white
         elif t < 14.9:
-            s = "DATA CORE SECURED  //  RETURN TO LANDER"
-        elif t < 23.7:
-            s = "RANGER  ·  %02dm" % max(0, round(y - 7))
-        elif t < 24.8:
-            s = "SEALING RAMP"
+            s, scol = "DATA CORE SECURED  //  ABORT TO LANDER", amber
+        elif 17.4 <= t < 19.65:
+            s, scol = (
+                "WARNING  //  WAVE WALL  %03dm" % wave_dist,
+                red if blink else amber,
+            )
+        elif t < 23.4:
+            s, scol = "RANGER  ·  %02dm  //  WAVE %03dm" % (max(0, round(y - 7)), wave_dist), amber if t > 19.6 else white
+        elif t < 24.85:
+            s, scol = "SEALING AIRLOCK  //  BRACE FOR IMPACT", red if blink else amber
         else:
-            s = "RAMP LOCKED  //  MAIN ENGINES ARMED"
+            s, scol = "RAMP LOCKED  //  MAIN ENGINES ARMED", red if t > 25.8 else amber
         cy = 823 if 11.3 < t < 13 or t > 22.4 else 688
-        text(960, cy, s, 19, white, "mm")
+        text(960, cy, s, 19, scol, "mm")
         for a in range(0, 360, 90):
             draw.arc((942, 522, 978, 558), a - 14, a + 14, white, width=2)
     overlay = np.asarray(layer)
@@ -212,11 +254,28 @@ def finish_frame(raw, f):
     n = haze(t)
     atmosphere(im, t, n)
     bloom(im, t)
+
+    # Impact impulse screen-space shock shake at airlock slam (24.54s) and ignition (26.4s)
+    shock = 0.0
+    if 24.52 <= t <= 24.88:
+        shock = 11.0 * exp(-12.0 * (t - 24.52))
+    elif 26.40 <= t <= 27.15:
+        shock = 14.0 * exp(-5.0 * (t - 26.40))
+    if shock > 0.3:
+        rng_s = np.random.default_rng(f * 37)
+        sx = float(rng_s.uniform(-shock, shock))
+        sy = float(rng_s.uniform(-shock, shock))
+        im = cv.warpAffine(im, np.float32([[1, 0, sx], [0, 1, sy]]), (W, H), borderMode=cv.BORDER_REFLECT)
+
     if t < 26.4:
         glass(im, t, n)
-    im = (im - 109) * 1.064 + 107
-    im *= 1 - (0.132 if t < 26.4 else 0.075) * R[:, :, None] ** 1.35
-    im += np.random.default_rng(f).standard_normal(R.shape, dtype="f")[:, :, None] * 1.72
+
+    # Cold cinematic storm grade: crisp dark shadows, cool marine highlights
+    im = (im - 106.0) * 1.095 + 102.0
+    im[:, :, 0] *= 1.035  # subtle cool steel-blue lift
+    im[:, :, 2] *= 0.975  # restrain warm muddiness outside practical lights
+    im *= 1 - (0.165 if t < 26.4 else 0.090) * R[:, :, None] ** 1.35
+    im += np.random.default_rng(f).standard_normal(R.shape, dtype="f")[:, :, None] * 1.85
     im = np.clip(im, 2, 255)
     hud(im, t)
     return np.clip(im, 0, 255).astype("uint8")

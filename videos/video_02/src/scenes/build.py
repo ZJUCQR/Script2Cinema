@@ -2,7 +2,7 @@
 
 Usage:
     blender -b --python-exit-code 1 -P src/scenes/build.py
-    blender -b --python-exit-code 1 -P src/scenes/build.py -- --frame 804
+    blender -b --python-exit-code 1 -P src/scenes/build.py -- --frame 808
 """
 
 import argparse
@@ -18,7 +18,7 @@ from src.config import BLEND_FILE, BUILD_DIR, FPS, FRAME_COUNT, RESOLUTION, ensu
 from src.core import stage
 from src.core.timeline import pose, radians
 
-CUT_TIMES = (10, 23, 23.75, 24.8, 26.4)
+CUT_TIMES = (10, 23.2, 23.85, 24.85, 26.4)
 
 
 def _try_gpu_backend(prefs, backend):
@@ -71,12 +71,17 @@ def configure_scene(backend="AUTO"):
     sc.world = bpy.data.worlds.new("Miller")
     sc.render.engine = "CYCLES"
     active_backend = configure_device(sc, backend)
-    sc.cycles.samples = 12
+    sc.cycles.samples = 24
     sc.cycles.use_adaptive_sampling = True
-    sc.cycles.adaptive_threshold = 0.07
+    sc.cycles.adaptive_threshold = 0.045
     sc.render.image_settings.compression = 8
     sc.cycles.use_denoising = True
-    sc.cycles.max_bounces = 3
+    sc.cycles.max_bounces = 6
+    sc.cycles.diffuse_bounces = 3
+    sc.cycles.glossy_bounces = 4
+    sc.cycles.transparent_max_bounces = 12
+    sc.cycles.volume_bounces = 1
+    sc.cycles.sample_clamp_indirect = 8.0
     sc.render.use_motion_blur = True
     sc.frame_end = FRAME_COUNT
     sc.render.use_persistent_data = False
@@ -98,8 +103,8 @@ def setup_frame(sc, frame):
     camera.clip_end = 90000
     camera.clip_start = 0.035
     cam = sc.camera = stage.obj("POV", camera)
-    sc.render.motion_blur_shutter = 0.18 if t >= 26.4 else 0.32
-    lens = 30
+    sc.render.motion_blur_shutter = 0.16 if t >= 26.4 else 0.28
+    lens = 28
     for dt in (-0.5, 0.5, 0):
         sample = t + dt / FPS
         if any(min(t, sample) < cut <= max(t, sample) for cut in CUT_TIMES):
@@ -116,7 +121,7 @@ def setup_frame(sc, frame):
     return cam
 
 
-def save_snapshot(sc, frame=804, out_path=None):
+def save_snapshot(sc, frame=808, out_path=None):
     ensure_dirs(BUILD_DIR)
     setup_frame(sc, frame)
     target = Path(out_path) if out_path else BLEND_FILE
@@ -131,7 +136,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Build and pack a hero snapshot .blend for Video 02."
     )
-    parser.add_argument("--frame", type=int, default=804, help="Snapshot frame number.")
+    parser.add_argument("--frame", type=int, default=808, help="Snapshot frame number.")
     parser.add_argument(
         "--out", default=str(BLEND_FILE), help="Output .blend path."
     )

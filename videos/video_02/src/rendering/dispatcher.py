@@ -41,7 +41,7 @@ WORKER_SCRIPT = Path(__file__).resolve().parent / "worker.py"
 
 
 def _ensure_maps():
-    for map_name in ("surge.jpg", "sky.jpg"):
+    for map_name in ("surge.jpg", "foam.jpg", "sky.jpg"):
         path = MAPS_DIR / map_name
         if not path.is_file():
             raise FileNotFoundError(

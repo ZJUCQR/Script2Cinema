@@ -1,4 +1,4 @@
-"""Bake deterministic tileable tsunami flow fields and overcast alien sky maps."""
+"""Bake deterministic tileable cold-ocean spindrift, foam mask, and storm sky maps."""
 
 from pathlib import Path
 import sys
@@ -11,8 +11,8 @@ if str(FILM_DIR) not in sys.path:
 
 from src.config import MAPS_DIR, ensure_dirs
 
-cv.setNumThreads(4)
-W, H = 6144, 2048
+cv.setNumThreads(8)
+W, H = 4096, 1536
 
 
 def _sat(x):
@@ -23,81 +23,103 @@ def bake():
     ensure_dirs(MAPS_DIR)
     rng = np.random.default_rng(721)
 
-    def noise(nx, ny, octaves=6, fall=0.55):
-        a = np.zeros((H, W), np.float32)
+    # Pre-allocate reusable remap coordinate buffers (10x faster than repeated meshgrid).
+    ux = np.arange(W, dtype=np.float32) / W
+    vy = np.arange(H, dtype=np.float32) / H
+    mx = np.empty((H, W), dtype=np.float32)
+    my = np.empty((H, W), dtype=np.float32)
+
+    def noise(nx, ny, octaves=6, fall=0.56):
+        acc = np.zeros((H, W), dtype=np.float32)
         for i in range(octaves):
             w, h = min(W, nx << i), min(H, ny << i)
             r = rng.standard_normal((h, w), dtype=np.float32)
-            x, y = np.meshgrid(
-                np.arange(W, dtype="f") * (w / W), np.arange(H, dtype="f") * (h / H)
-            )
-            a += fall**i * cv.remap(r, x, y, cv.INTER_CUBIC, borderMode=cv.BORDER_WRAP)
-        return a
+            mx[:] = (ux * w)[None, :]
+            my[:] = (vy * h)[:, None]
+            acc += (fall**i) * cv.remap(r, mx, my, cv.INTER_CUBIC, borderMode=cv.BORDER_WRAP)
+        return acc
 
-    x, y = np.meshgrid(np.arange(W, dtype="f"), np.arange(H, dtype="f"))
-    t = 1 - y / H
-    cloud = noise(14, 5, 9, 0.65)
-    turbulent = noise(80, 29, 7, 0.72)
-    u = x + 35 * noise(13, 4) + 8 * noise(65, 20, 7, 0.57) + 2 * turbulent
-    v = y + 75 * cloud + 18 * turbulent
+    x = (ux * W)[None, :]
+    y = (vy * H)[:, None]
+    t = 1.0 - vy[:, None]  # 0 at foot of wave, 1 at curling lip
+
+    cloud = noise(10, 4, 8, 0.64)
+    turbulent = noise(56, 22, 6, 0.70)
+    u_warp = (x + 28 * noise(10, 4, 5, 0.55) + 7 * noise(48, 16, 6, 0.57) + 2.2 * turbulent).astype(np.float32)
+    v_warp = (y + 56 * cloud + 14 * turbulent).astype(np.float32)
 
     def flow(nx, ny):
-        return cv.remap(
-            noise(nx, ny, 6, 0.68), u, v, cv.INTER_LINEAR, borderMode=cv.BORDER_WRAP
-        )
+        return cv.remap(noise(nx, ny, 5, 0.66), u_warp, v_warp, cv.INTER_LINEAR, borderMode=cv.BORDER_WRAP)
 
-    streams = flow(140, 6)
-    lace = flow(600, 17)
-    sheets = flow(38, 4)
-    grain = noise(460, 150, 5, 0.8)
-    light = _sat((t - 0.5) * 1.9 + 0.072 * sheets + 0.034 * streams + 0.016 * lace) ** 2
-    veins = _sat(0.36 + 0.18 * streams + 0.07 * lace + 0.1 * cloud)
-    foam = _sat(
-        (0.54 * streams + 0.31 * lace + 0.45 * sheets + 0.24 * turbulent + 0.17 * grain - 1.58)
-        * 0.74
-    )
-    foam = np.maximum(
-        foam, _sat((t - 0.865) * 15 + 0.47 * cloud + 0.36 * turbulent + 0.18 * grain)
-    )
-    foam = np.maximum(
-        foam, _sat((0.16 - t) * 8 + 0.46 * cloud + 0.33 * turbulent + 0.15 * grain)
-    )
-    rgb = []
-    for base, top, white in zip((9, 29, 37), (25, 188, 188), (217, 234, 238)):
-        c = (base + top * light + veins**2 * 46) * (
-            1 + 0.11 * sheets + 0.06 * lace + 0.04 * turbulent
-        )
-        rgb.append(
-            c * (1 - foam)
-            + foam * white * (0.79 + 0.065 * turbulent + 0.05 * grain + 0.07 * cloud)
-        )
+    # Vertical cascading ocean curtains & fine foam lacing
+    streams = flow(96, 5)
+    lace = flow(340, 14)
+    sheets = flow(28, 4)
+    grain = noise(320, 120, 4, 0.78)
+
+    # Physical cold-ocean foam density (0 = dark wet seawater, 1 = dense aerated breaking foam)
+    face_veins = _sat((0.52 * streams + 0.34 * lace + 0.40 * sheets + 0.22 * turbulent + 0.14 * grain - 1.52) * 0.85)
+    # Violent churning whitewater foot (ragged rising tongues)
+    foot_foam = _sat((0.155 - t) * 7.5 + 0.42 * cloud + 0.34 * turbulent + 0.16 * grain)
+    # Overhanging breaking lip & blowing spindrift
+    crest_foam = _sat((t - 0.82) * 10.5 + 0.46 * cloud + 0.35 * turbulent + 0.18 * grain)
+    # Fine lace ribbons pulled vertically up the concave face
+    ribbons = _sat((0.46 * streams + 0.42 * lace - 1.15) * 1.1) * _sat(t * 2.2) * _sat((1.0 - t) * 5.0)
+    foam = np.maximum.reduce([face_veins, foot_foam, crest_foam, ribbons * 0.72])
+    foam = _sat(foam)
+
+    # Cold deep North-Atlantic / Miller's Planet ocean palette (NO cartoon neon turquoise!)
+    # Dark heavy abyssal slate-navy base with subtle muted glacial teal ONLY in thin sunlit upper crest
+    crest_thin = _sat((t - 0.62) * 2.6 + 0.09 * sheets + 0.04 * streams) ** 1.8
+    swells = 1.0 + 0.14 * sheets + 0.08 * lace + 0.05 * turbulent
+    r_ch = (6.0 + 14.0 * crest_thin) * swells
+    g_ch = (13.5 + 42.0 * crest_thin) * swells
+    b_ch = (18.5 + 48.0 * crest_thin) * swells
+
+    # Cold desaturated stormy seafoam (dirty silver-white, shaded by local turbulence)
+    foam_var = 0.74 + 0.09 * turbulent + 0.06 * grain + 0.08 * cloud
+    r_out = r_ch * (1.0 - foam) + foam * 188.0 * foam_var
+    g_out = g_ch * (1.0 - foam) + foam * 198.0 * foam_var
+    b_out = b_ch * (1.0 - foam) + foam * 204.0 * foam_var
+
     cv.imwrite(
         str(MAPS_DIR / "surge.jpg"),
-        np.clip(np.stack(rgb[::-1], 2), 0, 255).astype("uint8"),
-        [cv.IMWRITE_JPEG_QUALITY, 98],
-    )
-
-    sky = noise(9, 6, 9, 0.62) + 0.45 * turbulent
-    e = (t - 0.5) * np.pi
-    az = (x / W - 0.5) * 2 * np.pi
-    glow = np.exp(-((az + 0.94) ** 2 + (e - 0.46) ** 2) * 4)
-    s = _sat(0.58 + 0.13 * sky + 0.6 * glow + 0.16 * np.exp(-abs(e) * 7))
-    p = az + 0.95
-    q = e - 0.64
-    r = np.hypot(p * 0.85, q)
-    disk = _sat((0.49 - r) * 600)
-    s += _sat(0.42 - 0.2 * sky) * (
-        disk * (-0.28 + 0.28 * np.exp(-abs(r - 0.49) * 75))
-        + 0.65 * np.exp(-abs(q - 0.27 * p) * 115) * _sat((1.1 - abs(p)) * 6)
+        np.clip(np.stack([b_out, g_out, r_out], 2), 0, 255).astype("uint8"),
+        [cv.IMWRITE_JPEG_QUALITY, 96],
     )
     cv.imwrite(
-        str(MAPS_DIR / "sky.jpg"),
-        np.clip(np.stack([104 + s * 148, 83 + s * 167, 61 + s * 189], 2), 0, 255).astype(
-            "uint8"
-        ),
-        [cv.IMWRITE_JPEG_QUALITY, 97],
+        str(MAPS_DIR / "foam.jpg"),
+        np.clip(foam * 255.0, 0, 255).astype("uint8"),
+        [cv.IMWRITE_JPEG_QUALITY, 95],
     )
-    print(f"Generated procedural maps in {MAPS_DIR}")
+
+    # Brooding high-latitude marine storm overcast + subtle Gargantua dark disk & faint ring
+    sky = noise(8, 5, 8, 0.63) + 0.42 * turbulent
+    e = (t - 0.5) * np.pi
+    az = (ux[None, :] - 0.5) * 2 * np.pi
+    # Cold silver cloud-break off to the side
+    glow = np.exp(-((az + 0.94) ** 2 + (e - 0.44) ** 2) * 3.5)
+    s = _sat(0.42 + 0.15 * sky + 0.46 * glow + 0.14 * np.exp(-abs(e) * 6.5))
+    # Subtle pale overcast Gargantua silhouette
+    p = az + 0.95
+    q = e - 0.64
+    rad = np.hypot(p * 0.85, q)
+    disk = _sat((0.46 - rad) * 500)
+    s += _sat(0.36 - 0.18 * sky) * (
+        disk * (-0.24 + 0.24 * np.exp(-abs(rad - 0.46) * 70))
+        + 0.48 * np.exp(-abs(q - 0.27 * p) * 110) * _sat((1.05 - abs(p)) * 6)
+    )
+    s = _sat(s)
+    # Cool moody storm slate-silver gradient
+    sky_b = 64.0 + s * 158.0
+    sky_g = 56.0 + s * 156.0
+    sky_r = 48.0 + s * 150.0
+    cv.imwrite(
+        str(MAPS_DIR / "sky.jpg"),
+        np.clip(np.stack([sky_b, sky_g, sky_r], 2), 0, 255).astype("uint8"),
+        [cv.IMWRITE_JPEG_QUALITY, 96],
+    )
+    print(f"Generated procedural ocean/storm maps in {MAPS_DIR}")
 
 
 if __name__ == "__main__":
