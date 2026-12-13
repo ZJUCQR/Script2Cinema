@@ -157,5 +157,3 @@ Script2Cinema/
 ├── requirements.txt
 └── README.md
 ```
-
-Runtime caches under `build/` and rendered masters under `output/` stay gitignored.
