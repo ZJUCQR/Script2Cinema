@@ -45,7 +45,7 @@ A 34-second three-act short on nested simulated realities. Macro raindrop refrac
 ### Generation Pipeline
 
 <div align="center">
-  <img src="films/layer_n/assets/diagrams/pipeline.jpg" alt="Layer N End to End Procedural Pipeline" width="100%"/>
+  <img src="films/layer_n/assets/diagrams/pipeline.png" alt="Layer N End to End Procedural Pipeline" width="100%"/>
 </div>
 
 <br/>
@@ -62,7 +62,7 @@ A 34-second three-act short on nested simulated realities. Macro raindrop refrac
 ### Key Techniques
 
 <div align="center">
-  <img src="films/layer_n/assets/diagrams/techniques.jpg" alt="Layer N Core Procedural Techniques" width="100%"/>
+  <img src="films/layer_n/assets/diagrams/techniques.png" alt="Layer N Core Procedural Techniques" width="100%"/>
 </div>
 
 <br/>
@@ -113,7 +113,7 @@ A 36-second survival escape across a shallow alien ocean under extreme time dila
 ### Generation Pipeline
 
 <div align="center">
-  <img src="films/tidal_horizon/assets/diagrams/pipeline.jpg" alt="Tidal Horizon End to End Procedural Pipeline" width="100%"/>
+  <img src="films/tidal_horizon/assets/diagrams/pipeline.png" alt="Tidal Horizon End to End Procedural Pipeline" width="100%"/>
 </div>
 
 <br/>
@@ -278,7 +278,7 @@ Script2Cinema/
 ├── films/
 │   ├── layer_n/
 │   │   ├── assets/
-│   │   │   ├── diagrams/              # pipeline.jpg, techniques.jpg
+│   │   │   ├── diagrams/              # pipeline.png, techniques.png
 │   │   │   ├── gallery/               # Decoded 1080p stills and 4x4 contact sheet
 │   │   │   └── plates/                # Pre-baked nested camera plates
 │   │   └── src/
@@ -289,7 +289,7 @@ Script2Cinema/
 │   │       └── post/                  # optics.py, grade.py, audio.py, master.py
 │   └── tidal_horizon/
 │       ├── assets/
-│       │   ├── diagrams/              # pipeline.jpg
+│       │   ├── diagrams/              # pipeline.png
 │       │   └── gallery/               # Decoded 1080p stills and 4x4 contact sheet
 │       └── src/
 │           ├── config.py              # Paths, timeline constants, font and binary lookup
