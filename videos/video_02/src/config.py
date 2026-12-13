@@ -1,4 +1,4 @@
-"""Centralized filesystem paths, timeline constants, and cross-platform lookups."""
+"""Centralized paths, timeline constants, and cross-platform lookups for Video 02."""
 
 import os
 from pathlib import Path
@@ -10,39 +10,44 @@ SRC_DIR = FILM_DIR / "src"
 
 ASSETS_DIR = FILM_DIR / "assets"
 GALLERY_DIR = ASSETS_DIR / "gallery"
-PLATES_DIR = ASSETS_DIR / "plates"
+DIAGRAMS_DIR = ASSETS_DIR / "diagrams"
 
-BUILD_DIR = ROOT / "build" / "reel_01"
-TEXTURES_DIR = BUILD_DIR / "textures"
+BUILD_DIR = ROOT / "build" / "video_02"
+MAPS_DIR = (
+    Path(os.environ["VIDEO02_MAPS_DIR"])
+    if os.environ.get("VIDEO02_MAPS_DIR")
+    else BUILD_DIR / "maps"
+)
 RAW_DIR = BUILD_DIR / "raw"
 GRADED_DIR = BUILD_DIR / "graded"
 OUTPUT_DIR = ROOT / "output"
 
-BLEND_FILE = BUILD_DIR / "reel_01.blend"
-AUDIO_FILE = OUTPUT_DIR / "reel_01.wav"
-VIDEO_FILE = OUTPUT_DIR / "reel_01.mp4"
+BLEND_FILE = BUILD_DIR / "video_02.blend"
+AUDIO_FILE = OUTPUT_DIR / "video_02.wav"
+VIDEO_FILE = OUTPUT_DIR / "video_02.mp4"
 
 FPS = 30
-FRAME_COUNT = 1020
+FRAME_COUNT = 1080
+DURATION_SEC = 36
 RESOLUTION = (1920, 1080)
-PREVIEW_FRAMES = [
-    30,
-    74,
-    143,
-    270,
-    293,
-    391,
-    444,
-    532,
-    571,
-    652,
-    720,
-    762,
-    810,
-    906,
-    952,
-    1005,
-]
+PREVIEW_FRAMES = (
+    12,
+    109,
+    223,
+    292,
+    365,
+    415,
+    506,
+    631,
+    695,
+    723,
+    781,
+    804,
+    889,
+    968,
+    1002,
+    1063,
+)
 
 _FONT_CANDIDATES = {
     "mono": [
@@ -66,12 +71,12 @@ _FONT_CANDIDATES = {
 
 
 def ensure_dirs(*dirs):
-    targets = dirs or (TEXTURES_DIR, RAW_DIR, GRADED_DIR, GALLERY_DIR, OUTPUT_DIR)
+    targets = dirs or (MAPS_DIR, RAW_DIR, GRADED_DIR, GALLERY_DIR, OUTPUT_DIR)
     for directory in targets:
         directory.mkdir(parents=True, exist_ok=True)
 
 
-def find_font(style="extralight"):
+def find_font(style="mono"):
     for candidate in _FONT_CANDIDATES.get(style, []):
         if Path(candidate).is_file():
             return candidate

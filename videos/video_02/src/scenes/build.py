@@ -129,7 +129,7 @@ def save_snapshot(sc, frame=804, out_path=None):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(
-        description="Build and pack a hero snapshot .blend for Reel 02."
+        description="Build and pack a hero snapshot .blend for Video 02."
     )
     parser.add_argument("--frame", type=int, default=804, help="Snapshot frame number.")
     parser.add_argument(

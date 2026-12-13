@@ -6,11 +6,11 @@
 
 A unified code-driven video generation framework. Every 3D mesh, material graph, camera curve, optical pass, stereo soundscape compiles directly from Python scripts. Zero external 3D models. Zero stock footage. Zero audio samples.
 
-[![Download Reels](https://img.shields.io/badge/Release-Download%20Full%20HD%20Reels-0ea5e9?style=for-the-badge&logo=github)](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release)
+[![Download Videos](https://img.shields.io/badge/Release-Download%20Full%20HD%20Videos-0ea5e9?style=for-the-badge&logo=github)](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
 [![Blender 4.2 LTS](https://img.shields.io/badge/Blender-4.2%20LTS%20Cycles-f5792a?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
 
-[How It Works](#how-it-works) · [Reels](#reels) · [Quick Start](#quick-start) · [Architecture](#architecture)
+[How It Works](#how-it-works) · [Videos](#videos) · [Quick Start](#quick-start) · [Architecture](#architecture)
 
 </div>
 
@@ -18,7 +18,7 @@ A unified code-driven video generation framework. Every 3D mesh, material graph,
 
 ## How It Works
 
-Script2Cinema organizes procedural filmmaking into a single six-stage pipeline shared across every reel.
+Script2Cinema organizes procedural filmmaking into a single six-stage pipeline shared across every video.
 
 <div align="center">
   <img src="assets/architecture.png" alt="Script2Cinema Unified Procedural Video Generation Framework" width="100%"/>
@@ -43,46 +43,46 @@ Script2Cinema organizes procedural filmmaking into a single six-stage pipeline s
 
 ---
 
-## Reels
+## Videos
 
 Full HD renders produced by this pipeline live in the [GitHub Release](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release).
 
-| Reel | Theme | Runtime | Download |
+| Video | Theme | Runtime | Download |
 |---|---|---|---|
-| **Reel 01** | Simulation hypothesis, 3D world-space shader peel, nested cosmos | 34.00 s · 1020 frames | [`reel_01.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/reel_01.mp4) · 219 MiB |
-| **Reel 02** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | [`reel_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/reel_02.mp4) · 127 MiB |
+| **Video 01** | Simulation hypothesis, 3D world-space shader peel, nested cosmos | 34.00 s · 1020 frames | [`video_01.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_01.mp4) · 219 MiB |
+| **Video 02** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 127 MiB |
 
-### Reel 01
+### Video 01
 
 Macro raindrop refraction peels into CAD wireframe, pulls back into a studio monitor, breaks out through glass into a rainy metropolis, dissolves into nested geometric layers.
 
 <div align="center">
-  <img src="reels/reel_01/assets/gallery/contact_sheet.jpg" alt="Reel 01 4x4 Contact Sheet" width="100%"/>
+  <img src="videos/video_01/assets/gallery/contact_sheet.jpg" alt="Video 01 4x4 Contact Sheet" width="100%"/>
 </div>
 
 | F0074 | F0143 | F0391 | F0444 |
 |---|---|---|---|
-| ![Reel 01 F0074](reels/reel_01/assets/gallery/act1_impact.jpg) | ![Reel 01 F0143](reels/reel_01/assets/gallery/act1_radial_peel.jpg) | ![Reel 01 F0391](reels/reel_01/assets/gallery/act2_studio.jpg) | ![Reel 01 F0444](reels/reel_01/assets/gallery/act2_glitch.jpg) |
+| ![Video 01 F0074](videos/video_01/assets/gallery/act1_impact.jpg) | ![Video 01 F0143](videos/video_01/assets/gallery/act1_radial_peel.jpg) | ![Video 01 F0391](videos/video_01/assets/gallery/act2_studio.jpg) | ![Video 01 F0444](videos/video_01/assets/gallery/act2_glitch.jpg) |
 
 | F0652 | F0810 | F0952 | F1005 |
 |---|---|---|---|
-| ![Reel 01 F0652](reels/reel_01/assets/gallery/act3_metropolis.jpg) | ![Reel 01 F0810](reels/reel_01/assets/gallery/act3_emp_climax.jpg) | ![Reel 01 F0952](reels/reel_01/assets/gallery/act3_nested_layers.jpg) | ![Reel 01 F1005](reels/reel_01/assets/gallery/act3_title.jpg) |
+| ![Video 01 F0652](videos/video_01/assets/gallery/act3_metropolis.jpg) | ![Video 01 F0810](videos/video_01/assets/gallery/act3_emp_climax.jpg) | ![Video 01 F0952](videos/video_01/assets/gallery/act3_nested_layers.jpg) | ![Video 01 F1005](videos/video_01/assets/gallery/act3_title.jpg) |
 
-### Reel 02
+### Video 02
 
 An astronaut wades across a shallow alien ocean toward wreckage, recovers a flight recorder ahead of a kilometer-tall tsunami wall, seals the rear airlock, launches into orbit.
 
 <div align="center">
-  <img src="reels/reel_02/assets/gallery/contact_sheet.jpg" alt="Reel 02 4x4 Contact Sheet" width="100%"/>
+  <img src="videos/video_02/assets/gallery/contact_sheet.jpg" alt="Video 02 4x4 Contact Sheet" width="100%"/>
 </div>
 
 | F0012 | F0223 | F0365 | F0506 |
 |---|---|---|---|
-| ![Reel 02 F0012](reels/reel_02/assets/gallery/act1_ramp.jpg) | ![Reel 02 F0223](reels/reel_02/assets/gallery/act1_wave.jpg) | ![Reel 02 F0365](reels/reel_02/assets/gallery/act2_blackbox.jpg) | ![Reel 02 F0506](reels/reel_02/assets/gallery/act2_sprint.jpg) |
+| ![Video 02 F0012](videos/video_02/assets/gallery/act1_ramp.jpg) | ![Video 02 F0223](videos/video_02/assets/gallery/act1_wave.jpg) | ![Video 02 F0365](videos/video_02/assets/gallery/act2_blackbox.jpg) | ![Video 02 F0506](videos/video_02/assets/gallery/act2_sprint.jpg) |
 
 | F0723 | F0781 | F0804 | F0968 |
 |---|---|---|---|
-| ![Reel 02 F0723](reels/reel_02/assets/gallery/act3_sealing.jpg) | ![Reel 02 F0781](reels/reel_02/assets/gallery/act3_cockpit.jpg) | ![Reel 02 F0804](reels/reel_02/assets/gallery/act3_ignition.jpg) | ![Reel 02 F0968](reels/reel_02/assets/gallery/act3_ascent.jpg) |
+| ![Video 02 F0723](videos/video_02/assets/gallery/act3_sealing.jpg) | ![Video 02 F0781](videos/video_02/assets/gallery/act3_cockpit.jpg) | ![Video 02 F0804](videos/video_02/assets/gallery/act3_ignition.jpg) | ![Video 02 F0968](videos/video_02/assets/gallery/act3_ascent.jpg) |
 
 ---
 
@@ -97,15 +97,15 @@ An astronaut wades across a shallow alien ocean toward wreckage, recovers a flig
 
 ### Run Pipeline
 
-Every reel exposes the same six commands.
+Every video exposes the same six commands.
 
 ```bash
 git clone https://github.com/ZJUCQR/Script2Cinema.git
 cd Script2Cinema
 pip install -r requirements.txt
 
-# Enter any reel directory: reels/reel_01 or reels/reel_02
-cd reels/reel_01
+# Enter any video directory: videos/video_01 or videos/video_02
+cd videos/video_01
 
 python3 -m src.core.textures
 blender -b --python-exit-code 1 -P src/scenes/build.py
@@ -139,14 +139,14 @@ python3 -m src.rendering.dispatcher --full \
 
 ## Architecture
 
-Every reel follows one standardized four-layer layout under `reels/<reel_id>/`. Adding a new short film requires implementing these same four layers with zero changes to the execution flow.
+Every video follows one standardized four-layer layout under `videos/<video_id>/`. Adding a new short film requires implementing these same four layers with zero changes to the execution flow.
 
 ```text
 Script2Cinema/
 ├── assets/
 │   └── architecture.png       # Unified framework architecture diagram
-├── reels/
-│   └── <reel_id>/
+├── videos/
+│   └── <video_id>/
 │       ├── assets/            # Gallery stills, contact sheet, optional nested plates
 │       └── src/
 │           ├── config.py      # Centralized paths, timeline specs, font and binary lookup

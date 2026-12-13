@@ -1,8 +1,8 @@
 """Headless Blender Cycles frame worker supporting AUTO, OPTIX, CUDA, and CPU backends.
 
 Usage (invoked via dispatcher.py or directly):
-    blender -b ../../build/reel_01/reel_01.blend --python-exit-code 1 -P src/rendering/worker.py -- \\
-        --backend AUTO --out-dir ../../build/reel_01/raw 30 74 143
+    blender -b ../../build/video_01/video_01.blend --python-exit-code 1 -P src/rendering/worker.py -- \\
+        --backend AUTO --out-dir ../../build/video_01/raw 30 74 143
 """
 
 import argparse

@@ -2,7 +2,7 @@
 
 Usage (invoked via dispatcher.py or directly):
     blender -b --python-exit-code 1 -P src/rendering/worker.py -- \\
-        --backend AUTO --out-dir ../../build/reel_02/raw 12 109 223
+        --backend AUTO --out-dir ../../build/video_02/raw 12 109 223
 """
 
 import argparse
@@ -43,7 +43,7 @@ def _gpu_still_free(gpu_id):
 def main():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(
-        description="Build and render explicit Reel 02 frames."
+        description="Build and render explicit Video 02 frames."
     )
     parser.add_argument(
         "--backend", default="AUTO", choices=["AUTO", "OPTIX", "CUDA", "CPU"]

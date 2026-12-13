@@ -1,4 +1,4 @@
-"""Verify graded frames and audio, encode output/reel_02.mp4, and build contact sheet."""
+"""Verify complete graded frames and audio, encode output/video_01.mp4, and build contact sheet."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -12,13 +12,12 @@ import wave
 import numpy as np
 from PIL import Image
 
-FILM_DIR = Path(__file__).resolve().parents[2]
-if str(FILM_DIR) not in sys.path:
-    sys.path.insert(0, str(FILM_DIR))
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from src.config import (
     AUDIO_FILE,
-    DURATION_SEC,
     FPS,
     FRAME_COUNT,
     GALLERY_DIR,
@@ -26,7 +25,6 @@ from src.config import (
     OUTPUT_DIR,
     PREVIEW_FRAMES,
     RAW_DIR,
-    RESOLUTION,
     VIDEO_FILE,
     ensure_dirs,
     find_executable,
@@ -38,7 +36,7 @@ EXPECTED = set(range(1, FRAME_COUNT + 1))
 
 def _check_png(file_path):
     with Image.open(file_path) as image:
-        assert image.size == RESOLUTION and image.format == "PNG", file_path
+        assert image.size == (1920, 1080) and image.format == "PNG", file_path
         image.verify()
     with Image.open(file_path) as image:
         image.load()
@@ -52,17 +50,17 @@ def verify_inputs():
         print(root.name, len(files), "verified", flush=True)
     with wave.open(str(AUDIO_FILE), "rb") as w:
         assert (w.getnframes(), w.getframerate(), w.getnchannels()) == (
-            DURATION_SEC * 48000,
+            1632000,
             48000,
             2,
         )
         a = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2)
-        assert not a[26 * 48000 : int(26.4 * 48000)].any()
+        assert not a[719 * 1600 : 734 * 1600].any()
         assert 0.849 < np.abs(a.astype(float)).max() / 32768 < 0.851
 
 
 def encode(ffmpeg_bin):
-    tmp = VIDEO_FILE.with_name("reel_02.encoding.mp4")
+    tmp = VIDEO_FILE.with_name("video_01.encoding.mp4")
     subprocess.run(
         [
             ffmpeg_bin,
@@ -131,8 +129,7 @@ def verify_output(ffmpeg_bin, ffprobe_bin):
         "aac",
     )
     assert all(
-        abs(float(x["duration"]) - DURATION_SEC) < 0.05
-        for x in (video, audio, report["format"])
+        abs(float(x["duration"]) - 34) < 0.001 for x in (video, audio, report["format"])
     )
     result = subprocess.run(
         [ffmpeg_bin, "-v", "error", "-i", str(VIDEO_FILE), "-f", "null", "-"],
@@ -140,21 +137,12 @@ def verify_output(ffmpeg_bin, ffprobe_bin):
         capture_output=True,
     )
     assert not result.stderr, result.stderr
-    pcm = np.frombuffer(
-        subprocess.check_output(
-            [ffmpeg_bin, "-v", "error", "-i", str(VIDEO_FILE), "-vn", "-f", "f32le", "-"]
-        ),
-        "<f4",
-    )
-    peak = float(np.abs(pcm).max())
-    assert peak < 1.0, peak
     print(
         "Full decode passed:",
         video["nb_frames"],
         audio["sample_rate"],
         report["format"]["duration"],
         VIDEO_FILE.stat().st_size,
-        f"AAC peak {peak:.4f}",
         flush=True,
     )
 
@@ -189,13 +177,11 @@ def update_contact_sheet(ffmpeg_bin):
 
 def main():
     ensure_dirs(OUTPUT_DIR)
-    parser = argparse.ArgumentParser(
-        description="Verify and master output/reel_02.mp4."
-    )
+    parser = argparse.ArgumentParser(description="Verify and master output/video_01.mp4.")
     parser.add_argument(
         "--verify-only",
         action="store_true",
-        help="Verify existing output/reel_02.mp4 without re-encoding.",
+        help="Verify existing output/video_01.mp4 without re-encoding.",
     )
     args = parser.parse_args()
 

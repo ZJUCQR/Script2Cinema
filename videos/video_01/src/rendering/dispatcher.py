@@ -1,14 +1,14 @@
-"""Local and optional remote SSH multi-GPU Cycles frame dispatcher for Reel 02.
+"""Local and optional remote SSH multi-GPU Cycles frame dispatcher.
 
 Examples:
     # Render 16 preview keyframes locally (auto-detects OptiX -> CUDA -> CPU)
     python3 -m src.rendering.dispatcher
 
-    # Render all 1,080 frames across local GPUs 0 and 1
+    # Render all 1,020 frames across local GPUs 0 and 1
     python3 -m src.rendering.dispatcher --full --gpus 0,1
 
     # Render selected frames on CPU
-    python3 -m src.rendering.dispatcher --backend CPU 12 223 804
+    python3 -m src.rendering.dispatcher --backend CPU 74 391 810
 
     # Optional remote SSH multi-GPU farm
     python3 -m src.rendering.dispatcher --full --remote-host gpu-node --remote-blender ~/blender/blender
@@ -16,6 +16,7 @@ Examples:
 
 import argparse
 import concurrent.futures
+import hashlib
 import os
 from pathlib import Path
 import subprocess as sp
@@ -23,30 +24,20 @@ import sys
 import threading
 import time
 
-FILM_DIR = Path(__file__).resolve().parents[2]
-if str(FILM_DIR) not in sys.path:
-    sys.path.insert(0, str(FILM_DIR))
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from src.config import (
+    BLEND_FILE,
     FRAME_COUNT,
-    MAPS_DIR,
     PREVIEW_FRAMES,
     RAW_DIR,
-    SRC_DIR,
     ensure_dirs,
     find_executable,
 )
 
 WORKER_SCRIPT = Path(__file__).resolve().parent / "worker.py"
-
-
-def _ensure_maps():
-    for map_name in ("surge.jpg", "sky.jpg"):
-        path = MAPS_DIR / map_name
-        if not path.is_file():
-            raise FileNotFoundError(
-                f"Procedural map '{path}' not found. Run 'python3 -m src.core.textures' first."
-            )
 
 
 def _query_idle_gpus(remote_host=None, exclude=()):
@@ -75,7 +66,8 @@ def _query_idle_gpus(remote_host=None, exclude=()):
 
 
 def _journal_path():
-    return RAW_DIR / ".render-reel_02"
+    stamp = hashlib.sha256(BLEND_FILE.read_bytes()).hexdigest()[:16]
+    return RAW_DIR / f".render-{stamp}"
 
 
 def _filter_remaining(seq, full):
@@ -128,6 +120,7 @@ def _dispatch_local(seq, backend, blender_bin, gpus, threads, full):
             "-t",
             str(threads),
             "-b",
+            str(BLEND_FILE),
             "--python-exit-code",
             "1",
             "-P",
@@ -155,8 +148,9 @@ def _dispatch_local(seq, backend, blender_bin, gpus, threads, full):
         cmd = [
             blender_bin,
             "-t",
-            str(threads or 8),
+            str(threads or 6),
             "-b",
+            str(BLEND_FILE),
             "--python-exit-code",
             "1",
             "-P",
@@ -188,19 +182,9 @@ def _dispatch_remote(
         print("All requested frames already rendered.")
         return
 
-    sp.run(["ssh", host, f"mkdir -p {remote_dir}/raw {remote_dir}/maps"], check=True)
+    sp.run(["ssh", host, f"mkdir -p {remote_dir}/raw"], check=True)
     sp.run(
-        [
-            "rsync",
-            "-a",
-            "--exclude=__pycache__",
-            str(SRC_DIR),
-            f"{host}:{remote_dir}/",
-        ],
-        check=True,
-    )
-    sp.run(
-        ["rsync", "-a", f"{MAPS_DIR}/", f"{host}:{remote_dir}/maps/"],
+        ["rsync", "-a", str(BLEND_FILE), str(WORKER_SCRIPT), f"{host}:{remote_dir}/"],
         check=True,
     )
 
@@ -208,10 +192,9 @@ def _dispatch_remote(
         frame_args = " ".join(map(str, chunk))
         cmd = (
             f"cd {remote_dir} && CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES={gpu_id} "
-            f"PYTHONPATH={remote_dir} REEL02_MAPS_DIR={remote_dir}/maps "
-            f"{remote_blender} -t {threads or 8} -b --python-exit-code 1 "
-            f"-P src/rendering/worker.py -- --backend {backend} --out-dir raw "
-            f"--yield-if-busy {frame_args} > gpu{gpu_id}.log 2>&1 && grep ^FRAME gpu{gpu_id}.log"
+            f"{remote_blender} -t {threads or 6} -b video_01.blend --python-exit-code 1 "
+            f"-P worker.py -- --backend {backend} --out-dir raw --yield-if-busy {frame_args} "
+            f"> gpu{gpu_id}.log 2>&1 && grep ^FRAME gpu{gpu_id}.log"
         )
         result = sp.check_output(["ssh", host, cmd], text=True)
         completed = [
@@ -273,9 +256,8 @@ def _dispatch_remote(
 
 def main():
     ensure_dirs(RAW_DIR)
-    _ensure_maps()
-    parser = argparse.ArgumentParser(description="Render Reel 02 Cycles frames.")
-    parser.add_argument("--full", action="store_true", help="Render all 1,080 frames.")
+    parser = argparse.ArgumentParser(description="Render Cycles frames.")
+    parser.add_argument("--full", action="store_true", help="Render all 1,020 frames.")
     parser.add_argument(
         "--backend", default="AUTO", choices=["AUTO", "OPTIX", "CUDA", "CPU"]
     )
@@ -302,7 +284,7 @@ def main():
     )
     parser.add_argument(
         "--remote-dir",
-        default=os.environ.get("RENDER_REMOTE_DIR", "~/script2cinema_reel02_render"),
+        default=os.environ.get("RENDER_REMOTE_DIR", "~/script2cinema_render"),
     )
     parser.add_argument(
         "--remote-blender",

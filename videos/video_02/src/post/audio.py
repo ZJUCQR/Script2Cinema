@@ -1,4 +1,4 @@
-"""Deterministic stereo audio synthesis for Reel 02 (48 kHz, zero external samples)."""
+"""Deterministic stereo audio synthesis for Video 02 (48 kHz, zero external samples)."""
 
 from pathlib import Path
 import sys

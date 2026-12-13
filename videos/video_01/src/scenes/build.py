@@ -1,4 +1,4 @@
-"""Assemble and pack the complete Cycles scene into build/reel_01/reel_01.blend.
+"""Assemble and pack the complete Cycles scene into build/video_01/video_01.blend.
 
 Usage:
     blender -b --python-exit-code 1 -P src/scenes/build.py
@@ -30,7 +30,7 @@ def main():
     parser.add_argument(
         "--out",
         default=str(BLEND_FILE),
-        help="Output .blend path (default: build/reel_01/reel_01.blend).",
+        help="Output .blend path (default: build/video_01/video_01.blend).",
     )
     args = parser.parse_args(argv)
 
