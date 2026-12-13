@@ -32,20 +32,25 @@ def main():
     scene, sample = build()
     device(scene, backend)
     RAW.mkdir(parents=True, exist_ok=True)
+    gpu_id = os.environ.get("CUDA_VISIBLE_DEVICES", "")
     for f in map(int, frames):
-        if backend != "CPU":
-            pids = subprocess.check_output(
-                [
-                    "nvidia-smi",
-                    "-i",
-                    os.environ["CUDA_VISIBLE_DEVICES"],
-                    "--query-compute-apps=pid",
-                    "--format=csv,noheader",
-                ],
-                text=True,
-            )
-            if set(pids.split()) - {str(os.getpid())}:
-                break
+        if scene.cycles.device == "GPU" and gpu_id.isdigit():
+            try:
+                pids = subprocess.check_output(
+                    [
+                        "nvidia-smi",
+                        "-i",
+                        gpu_id,
+                        "--query-compute-apps=pid",
+                        "--format=csv,noheader",
+                    ],
+                    text=True,
+                    stderr=subprocess.DEVNULL,
+                )
+                if set(pids.split()) - {str(os.getpid())}:
+                    break
+            except Exception:
+                pass
         start = time.monotonic()
         sample(f)
         scene.render.filepath = str(RAW / f"{f:04}.png")

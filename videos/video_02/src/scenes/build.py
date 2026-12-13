@@ -1,6 +1,13 @@
+import sys
+from pathlib import Path
 import bpy
 from math import pi
-from src.config import FPS, COUNT, SIZE
+
+FILM_DIR = Path(__file__).resolve().parents[2]
+if str(FILM_DIR) not in sys.path:
+    sys.path.insert(0, str(FILM_DIR))
+
+from src.config import BUILD, COUNT, FPS, SIZE
 from src.core.world import assemble
 from src.core.timeline import pose
 
@@ -48,3 +55,15 @@ def build():
         animate(t)
 
     return scene, sample
+
+
+if __name__ == "__main__":
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+    hero_frame = int(argv[0]) if argv else 349
+    scene, sample = build()
+    sample(hero_frame)
+    BUILD.mkdir(parents=True, exist_ok=True)
+    bpy.ops.file.pack_all()
+    out = BUILD / "video_02.blend"
+    bpy.ops.wm.save_as_mainfile(filepath=str(out))
+    print("Saved scene snapshot:", out)
