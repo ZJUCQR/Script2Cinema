@@ -6,7 +6,7 @@
 
 A unified code-driven video generation framework. Every 3D mesh, material graph, camera curve, optical pass, stereo soundscape compiles directly from Python scripts. Zero external 3D models. Zero stock footage. Zero audio samples.
 
-[![Download Videos](https://img.shields.io/badge/Release-Download%20Full%20HD%20Videos-0ea5e9?style=for-the-badge&logo=github)](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release)
+[![Download Video](https://img.shields.io/badge/Release-Download%20Full%20HD%20Video-0ea5e9?style=for-the-badge&logo=github)](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
 [![Blender 4.2 LTS](https://img.shields.io/badge/Blender-4.2%20LTS%20Cycles-f5792a?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
 
@@ -50,7 +50,6 @@ Full HD renders produced by this pipeline live in the [GitHub Release](https://g
 | Video | Theme | Runtime | Download |
 |---|---|---|---|
 | **Video 01** | Simulation hypothesis, 3D world-space shader peel, nested cosmos | 34.00 s · 1020 frames | [`video_01.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_01.mp4) · 219 MiB |
-| **Video 02** | Relativistic black hole, orbital cockpit plunge, golden 5D tesseract | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 116 MiB |
 
 ### Video 01
 
@@ -67,22 +66,6 @@ Macro raindrop refraction peels into CAD wireframe, pulls back into a studio mon
 | F0652 | F0810 | F0952 | F1005 |
 |---|---|---|---|
 | ![Video 01 F0652](videos/video_01/assets/gallery/act3_metropolis.jpg) | ![Video 01 F0810](videos/video_01/assets/gallery/act3_emp_climax.jpg) | ![Video 01 F0952](videos/video_01/assets/gallery/act3_nested_layers.jpg) | ![Video 01 F1005](videos/video_01/assets/gallery/act3_title.jpg) |
-
-### Video 02
-
-A drop pod detaches from a rotating orbital ring, skims across a glowing accretion disk through tidal debris, breaches the horizon, emerges inside an infinite golden 5D lattice.
-
-<div align="center">
-  <img src="videos/video_02/assets/gallery/contact_sheet.jpg" alt="Video 02 4x4 Contact Sheet" width="100%"/>
-</div>
-
-| F0015 | F0195 | F0365 | F0500 |
-|---|---|---|---|
-| ![Video 02 F0015](videos/video_02/assets/gallery/act1_orbit.jpg) | ![Video 02 F0195](videos/video_02/assets/gallery/act1_detach.jpg) | ![Video 02 F0365](videos/video_02/assets/gallery/act2_cockpit.jpg) | ![Video 02 F0500](videos/video_02/assets/gallery/act2_debris.jpg) |
-
-| F0560 | F0718 | F0835 | F0990 |
-|---|---|---|---|
-| ![Video 02 F0560](videos/video_02/assets/gallery/act2_skim.jpg) | ![Video 02 F0718](videos/video_02/assets/gallery/act2_horizon.jpg) | ![Video 02 F0835](videos/video_02/assets/gallery/act3_tesseract.jpg) | ![Video 02 F0990](videos/video_02/assets/gallery/act3_singularity.jpg) |
 
 ---
 
@@ -104,7 +87,7 @@ git clone https://github.com/ZJUCQR/Script2Cinema.git
 cd Script2Cinema
 pip install -r requirements.txt
 
-# Enter any video directory: videos/video_01 or videos/video_02
+# Enter a video directory
 cd videos/video_01
 
 python3 -m src.core.textures
