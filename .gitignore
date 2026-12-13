@@ -1,0 +1,19 @@
+# Generated build artifacts and intermediate render caches
+build/
+output/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Blender backup files
+*.blend1
+*.blend2
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+*.log
