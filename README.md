@@ -6,7 +6,7 @@
 
 A unified code-driven video generation framework. Every 3D mesh, material graph, camera curve, optical pass, stereo soundscape compiles directly from Python scripts. Zero external 3D models. Zero stock footage. Zero audio samples.
 
-[![Download Video](https://img.shields.io/badge/Release-Download%20Full%20HD%20Video-0ea5e9?style=for-the-badge&logo=github)](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release)
+[![Download Videos](https://img.shields.io/badge/Release-Download%20Full%20HD%20Videos-0ea5e9?style=for-the-badge&logo=github)](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](requirements.txt)
 [![Blender 4.2 LTS](https://img.shields.io/badge/Blender-4.2%20LTS%20Cycles-f5792a?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
 
@@ -50,6 +50,7 @@ Full HD renders produced by this pipeline live in the [GitHub Release](https://g
 | Video | Theme | Runtime | Download |
 |---|---|---|---|
 | **Video 01** | Simulation hypothesis, 3D world-space shader peel, nested cosmos | 34.00 s · 1020 frames | [`video_01.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_01.mp4) · 219 MiB |
+| **Video 02** | Brutalist concrete museum, kinetic monoliths, mirror reflection pool | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 39 MiB |
 
 ### Video 01
 
@@ -66,6 +67,22 @@ Macro raindrop refraction peels into CAD wireframe, pulls back into a studio mon
 | F0652 | F0810 | F0952 | F1005 |
 |---|---|---|---|
 | ![Video 01 F0652](videos/video_01/assets/gallery/act3_metropolis.jpg) | ![Video 01 F0810](videos/video_01/assets/gallery/act3_emp_climax.jpg) | ![Video 01 F0952](videos/video_01/assets/gallery/act3_nested_layers.jpg) | ![Video 01 F1005](videos/video_01/assets/gallery/act3_title.jpg) |
+
+### Video 02
+
+A silent concrete water hall awakens from one falling drop, seventy-two beveled monoliths rise through diagonal sunbeams, blue-hour twilight settles over mirror-flat water.
+
+<div align="center">
+  <img src="videos/video_02/assets/gallery/contact_sheet.jpg" alt="Video 02 4x4 Contact Sheet" width="100%"/>
+</div>
+
+| F0028 | F0263 | F0349 | F0483 |
+|---|---|---|---|
+| ![Video 02 F0028](videos/video_02/assets/gallery/act1_stillness.jpg) | ![Video 02 F0263](videos/video_02/assets/gallery/act1_ripple.jpg) | ![Video 02 F0349](videos/video_02/assets/gallery/act2_waterline.jpg) | ![Video 02 F0483](videos/video_02/assets/gallery/act2_colonnade.jpg) |
+
+| F0579 | F0702 | F0952 | F1034 |
+|---|---|---|---|
+| ![Video 02 F0579](videos/video_02/assets/gallery/act2_corridor.jpg) | ![Video 02 F0702](videos/video_02/assets/gallery/act2_zenith.jpg) | ![Video 02 F0952](videos/video_02/assets/gallery/act3_twilight.jpg) | ![Video 02 F1034](videos/video_02/assets/gallery/act3_title.jpg) |
 
 ---
 
@@ -87,7 +104,7 @@ git clone https://github.com/ZJUCQR/Script2Cinema.git
 cd Script2Cinema
 pip install -r requirements.txt
 
-# Enter a video directory
+# Enter any video directory: videos/video_01 or videos/video_02
 cd videos/video_01
 
 python3 -m src.core.textures
