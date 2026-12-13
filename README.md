@@ -11,20 +11,20 @@ Pure code builds complete 3D short films. Every mesh, shader, ocean surface, cam
 [![Blender 4.2 LTS](https://img.shields.io/badge/Blender-4.2%20LTS%20Cycles-f5792a?style=for-the-badge&logo=blender&logoColor=white)](https://www.blender.org/)
 [![License MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
 
-[Watch Films](#watch-the-films) · [Layer N](#layer-n) · [Tidal Horizon](#tidal-horizon) · [Quick Start](#quick-start) · [Structure](#repository-structure) · [Specs](#master-specifications)
+[Examples](#examples) · [Example 1](#example-1) · [Example 2](#example-2) · [Quick Start](#quick-start) · [Structure](#repository-structure) · [Specs](#master-specifications)
 
 </div>
 
 ---
 
-## Watch the Films
+## Examples
 
 Two finished Full HD masters live in the [GitHub Release](https://github.com/ZJUCQR/Script2Cinema/releases/tag/release).
 
-| Film | Theme | Runtime | Resolution | Size | Direct Download |
+| Example | Theme | Runtime | Resolution | Size | Direct Download |
 |---|---|---|---|---|---|
-| **Layer N** | Simulation hypothesis, radial reality peel, nested cosmos | 34.00 s · 1020 frames | 1920x1080 · 30 fps | 219 MiB | [`layer_n.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/layer_n.mp4) |
-| **Tidal Horizon** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | 1920x1080 · 30 fps | 127 MiB | [`tidal_horizon.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/tidal_horizon.mp4) |
+| **Example 1** | Simulation hypothesis, radial reality peel, nested cosmos | 34.00 s · 1020 frames | 1920x1080 · 30 fps | 219 MiB | [`example_1.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/example_1.mp4) |
+| **Example 2** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | 1920x1080 · 30 fps | 127 MiB | [`example_2.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/example_2.mp4) |
 
 ### Core Properties
 
@@ -34,41 +34,41 @@ Two finished Full HD masters live in the [GitHub Release](https://github.com/ZJU
 
 ---
 
-## Layer N
+## Example 1
 
 A 34-second three-act short on nested simulated realities. Macro raindrop refraction peels into CAD wireframe. The camera pulls back into a midnight studio monitor, breaks out through rain-streaked glass into a cyber metropolis, dissolves into an infinite geometric lattice.
 
 <div align="center">
-  <img src="films/layer_n/assets/gallery/contact_sheet.jpg" alt="Layer N 4x4 Contact Sheet" width="100%"/>
+  <img src="examples/example_1/assets/gallery/contact_sheet.jpg" alt="Example 1 4x4 Contact Sheet" width="100%"/>
 </div>
 
 ### Generation Pipeline
 
 <div align="center">
-  <img src="films/layer_n/assets/diagrams/pipeline.png" alt="Layer N End to End Procedural Pipeline" width="100%"/>
+  <img src="examples/example_1/assets/diagrams/pipeline.png" alt="Example 1 End to End Procedural Pipeline" width="100%"/>
 </div>
 
 <br/>
 
 | Stage | Module | Role | Output |
 |---|---|---|---|
-| **01 Textures** | [`src/core/textures.py`](films/layer_n/src/core/textures.py) | Generates bokeh plates, storm clouds, building facades, and studio monitor telemetry | `build/layer_n/textures/*.png` |
-| **02 Scene Build** | [`src/core/`](films/layer_n/src/core) · [`src/scenes/build.py`](films/layer_n/src/scenes/build.py) | Assembles 335 objects, 97 materials, 3 cameras, AgX color management, and motion blur | `build/layer_n/layer_n.blend` |
-| **03 Cycles Render** | [`src/rendering/dispatcher.py`](films/layer_n/src/rendering/dispatcher.py) · [`worker.py`](films/layer_n/src/rendering/worker.py) | Renders 1020 Full HD frames on GPU or CPU with resumable journaling | `build/layer_n/raw/0001..1020.png` |
-| **04 Optical Grade** | [`src/post/optics.py`](films/layer_n/src/post/optics.py) · [`grade.py`](films/layer_n/src/post/grade.py) | Adds multi-scale bloom, anamorphic streaks, radial burst blur, chromatic glitch, and titles | `build/layer_n/graded/0001..1020.png` |
-| **05 Audio Score** | [`src/post/audio.py`](films/layer_n/src/post/audio.py) | Synthesizes rain, water bubble drops, Shepard riser, brass swells, silence gate, and EMP sub-drop | `output/layer_n.wav` |
-| **06 Mastering** | [`src/post/master.py`](films/layer_n/src/post/master.py) | Audits all 1020 frames, encodes H.264 CRF 17 with 192 kbps AAC, validates decode, builds contact sheet | `output/layer_n.mp4` |
+| **01 Textures** | [`src/core/textures.py`](examples/example_1/src/core/textures.py) | Generates bokeh plates, storm clouds, building facades, studio monitor telemetry | `build/example_1/textures/*.png` |
+| **02 Scene Build** | [`src/core/`](examples/example_1/src/core) · [`src/scenes/build.py`](examples/example_1/src/scenes/build.py) | Assembles 335 objects, 97 materials, 3 cameras, AgX color management, motion blur | `build/example_1/example_1.blend` |
+| **03 Cycles Render** | [`src/rendering/dispatcher.py`](examples/example_1/src/rendering/dispatcher.py) · [`worker.py`](examples/example_1/src/rendering/worker.py) | Renders 1020 Full HD frames on GPU or CPU with resumable journaling | `build/example_1/raw/0001..1020.png` |
+| **04 Optical Grade** | [`src/post/optics.py`](examples/example_1/src/post/optics.py) · [`grade.py`](examples/example_1/src/post/grade.py) | Adds multi-scale bloom, anamorphic streaks, radial burst blur, chromatic glitch, titles | `build/example_1/graded/0001..1020.png` |
+| **05 Audio Score** | [`src/post/audio.py`](examples/example_1/src/post/audio.py) | Synthesizes rain, water bubble drops, Shepard riser, brass swells, silence gate, EMP sub-drop | `output/example_1.wav` |
+| **06 Mastering** | [`src/post/master.py`](examples/example_1/src/post/master.py) | Audits all 1020 frames, encodes H.264 CRF 17 with 192 kbps AAC, validates decode, builds contact sheet | `output/example_1.mp4` |
 
 ### Key Techniques
 
 <div align="center">
-  <img src="films/layer_n/assets/diagrams/techniques.png" alt="Layer N Core Procedural Techniques" width="100%"/>
+  <img src="examples/example_1/assets/diagrams/techniques.png" alt="Example 1 Core Procedural Techniques" width="100%"/>
 </div>
 
 <br/>
 
-- **World-space 3D shader peel.** Every material in [`src/core/shaders.py`](films/layer_n/src/core/shaders.py) evaluates 3D Euclidean distance perturbed by 3D noise inside Cycles. Expanding wavefronts shift every surface across photoreal PBR, glowing cyan-gold ion front, alabaster clay, luminous CAD wireframe.
-- **Recursive camera plates.** Pre-baked plates in [`films/layer_n/assets/plates/`](films/layer_n/assets/plates) bridge three spatial scales cleanly. Frame 270 feeds the curved studio display. Frame 532 feeds the backlit penthouse glass.
+- **World-space 3D shader peel.** Every material in [`src/core/shaders.py`](examples/example_1/src/core/shaders.py) evaluates 3D Euclidean distance perturbed by 3D noise inside Cycles. Expanding wavefronts shift every surface across photoreal PBR, glowing cyan-gold ion front, alabaster clay, luminous CAD wireframe.
+- **Recursive camera plates.** Pre-baked plates in [`examples/example_1/assets/plates/`](examples/example_1/assets/plates) bridge three spatial scales cleanly. Frame 270 feeds the curved studio display. Frame 532 feeds the backlit penthouse glass.
 
 ### Visual Gallery
 
@@ -78,7 +78,7 @@ A macro camera tracks a raindrop falling toward wet nocturnal glass, locks into 
 
 | Bullet-Time Impact · F0074 | 3D Radial Reality Peel · F0143 |
 |---|---|
-| ![Layer N Act I Impact](films/layer_n/assets/gallery/act1_impact.jpg) | ![Layer N Act I Radial Peel](films/layer_n/assets/gallery/act1_radial_peel.jpg) |
+| ![Example 1 Act I Impact](examples/example_1/assets/gallery/act1_impact.jpg) | ![Example 1 Act I Radial Peel](examples/example_1/assets/gallery/act1_radial_peel.jpg) |
 
 #### Act II · Recursive Studio and Desync · 00:09 to 00:18 · Frames 271 to 540
 
@@ -86,7 +86,7 @@ The camera pulls back out of a curved ultrawide workstation displaying Act I. St
 
 | Minimalist Dark Workstation · F0391 | Desync Glitch Flash · F0444 |
 |---|---|
-| ![Layer N Act II Studio](films/layer_n/assets/gallery/act2_studio.jpg) | ![Layer N Act II Glitch](films/layer_n/assets/gallery/act2_glitch.jpg) |
+| ![Example 1 Act II Studio](examples/example_1/assets/gallery/act2_studio.jpg) | ![Example 1 Act II Glitch](examples/example_1/assets/gallery/act2_glitch.jpg) |
 
 #### Act III · Metropolis EMP and Nested Cosmos · 00:18 to 00:34 · Frames 541 to 1020
 
@@ -94,43 +94,43 @@ An aerial climb reveals obsidian towers, volumetric searchlights, neon traffic l
 
 | Rainy Metropolis FPV · F0652 | 3D Spherical EMP Climax · F0810 |
 |---|---|
-| ![Layer N Act III Metropolis](films/layer_n/assets/gallery/act3_metropolis.jpg) | ![Layer N Act III EMP Climax](films/layer_n/assets/gallery/act3_emp_climax.jpg) |
+| ![Example 1 Act III Metropolis](examples/example_1/assets/gallery/act3_metropolis.jpg) | ![Example 1 Act III EMP Climax](examples/example_1/assets/gallery/act3_emp_climax.jpg) |
 
-| Nested Cosmos · F0952 | Title Reveal · F1005 |
+| Nested Cosmos · F0952 | Final Reveal · F1005 |
 |---|---|
-| ![Layer N Act III Nested Layers](films/layer_n/assets/gallery/act3_nested_layers.jpg) | ![Layer N Act III Title](films/layer_n/assets/gallery/act3_title.jpg) |
+| ![Example 1 Act III Nested Layers](examples/example_1/assets/gallery/act3_nested_layers.jpg) | ![Example 1 Act III Title](examples/example_1/assets/gallery/act3_title.jpg) |
 
 ---
 
-## Tidal Horizon
+## Example 2
 
 A 36-second survival escape across a shallow alien ocean under extreme time dilation. One hour equals seven years. An astronaut wades through knee-deep surf toward wreckage, recovers a flight recorder, sprints back ahead of a kilometer-tall tsunami wall, seals the rear airlock, ignites vertical thrusters into orbit.
 
 <div align="center">
-  <img src="films/tidal_horizon/assets/gallery/contact_sheet.jpg" alt="Tidal Horizon 4x4 Contact Sheet" width="100%"/>
+  <img src="examples/example_2/assets/gallery/contact_sheet.jpg" alt="Example 2 4x4 Contact Sheet" width="100%"/>
 </div>
 
 ### Generation Pipeline
 
 <div align="center">
-  <img src="films/tidal_horizon/assets/diagrams/pipeline.png" alt="Tidal Horizon End to End Procedural Pipeline" width="100%"/>
+  <img src="examples/example_2/assets/diagrams/pipeline.png" alt="Example 2 End to End Procedural Pipeline" width="100%"/>
 </div>
 
 <br/>
 
 | Stage | Module | Role | Output |
 |---|---|---|---|
-| **01 Flow Maps** | [`src/core/textures.py`](films/tidal_horizon/src/core/textures.py) | Bakes 6144x2048 turbulent tsunami spindrift sheets and overcast alien sky maps | `build/tidal_horizon/maps/*.jpg` |
-| **02 Per-Frame World** | [`src/core/stage.py`](films/tidal_horizon/src/core/stage.py) · [`shaders.py`](films/tidal_horizon/src/core/shaders.py) · [`scenes/`](films/tidal_horizon/src/scenes) | Rebuilds hyperbolic ocean grids, curling wave wall, lander hull, wreckage, and EVA glove each frame | `build/tidal_horizon/tidal_horizon.blend` |
-| **03 Cycles Render** | [`src/rendering/dispatcher.py`](films/tidal_horizon/src/rendering/dispatcher.py) · [`worker.py`](films/tidal_horizon/src/rendering/worker.py) | Renders 1080 Full HD frames with adaptive AgX shading and cut-aware shutter blur | `build/tidal_horizon/raw/0001..1080.png` |
-| **04 Visor Optics** | [`src/post/optics_hud.py`](films/tidal_horizon/src/post/optics_hud.py) · [`grade.py`](films/tidal_horizon/src/post/grade.py) | Composites fog, beacon smoke, splashing spray, refractive visor droplets, live ECG HUD, and titles | `build/tidal_horizon/graded/0001..1080.png` |
-| **05 Audio Score** | [`src/post/audio.py`](films/tidal_horizon/src/post/audio.py) | Synthesizes 1.25 s clock ticks, rising heartbeats, breathing, foot splashes, thruster roar, and pipe organ | `output/tidal_horizon.wav` |
-| **06 Mastering** | [`src/post/master.py`](films/tidal_horizon/src/post/master.py) | Audits all 1080 frames, verifies 0.4 s ignition silence drop, encodes H.264 CRF 17 with 192 kbps AAC | `output/tidal_horizon.mp4` |
+| **01 Flow Maps** | [`src/core/textures.py`](examples/example_2/src/core/textures.py) | Bakes 6144x2048 turbulent tsunami spindrift sheets, overcast alien sky maps | `build/example_2/maps/*.jpg` |
+| **02 Per-Frame World** | [`src/core/stage.py`](examples/example_2/src/core/stage.py) · [`shaders.py`](examples/example_2/src/core/shaders.py) · [`scenes/`](examples/example_2/src/scenes) | Rebuilds hyperbolic ocean grids, curling wave wall, lander hull, wreckage, EVA glove each frame | `build/example_2/example_2.blend` |
+| **03 Cycles Render** | [`src/rendering/dispatcher.py`](examples/example_2/src/rendering/dispatcher.py) · [`worker.py`](examples/example_2/src/rendering/worker.py) | Renders 1080 Full HD frames with adaptive AgX shading, cut-aware shutter blur | `build/example_2/raw/0001..1080.png` |
+| **04 Visor Optics** | [`src/post/optics_hud.py`](examples/example_2/src/post/optics_hud.py) · [`grade.py`](examples/example_2/src/post/grade.py) | Composites fog, beacon smoke, splashing spray, refractive visor droplets, live ECG HUD, titles | `build/example_2/graded/0001..1080.png` |
+| **05 Audio Score** | [`src/post/audio.py`](examples/example_2/src/post/audio.py) | Synthesizes 1.25 s clock ticks, rising heartbeats, breathing, foot splashes, thruster roar, pipe organ | `output/example_2.wav` |
+| **06 Mastering** | [`src/post/master.py`](examples/example_2/src/post/master.py) | Audits all 1080 frames, verifies 0.4 s ignition silence drop, encodes H.264 CRF 17 with 192 kbps AAC | `output/example_2.mp4` |
 
 ### Key Procedural Systems
 
-- **Dynamic per-frame tsunami geometry.** A hyperbolic sinh grid concentrates mesh density near the camera footsteps. A 1561x451 animated wave mesh curls overhead up to 1000 m high with shader-driven spindrift veins.
-- **First-person helmet optics and telemetry.** Display-referred float compositing layers sea mist, flashing beacon halos, refractive glass droplets along the visor rim, live countdown clock, dynamic distance targets, and a rising 84 to 178 BPM ECG trace.
+- **Dynamic per-frame tsunami geometry.** A hyperbolic sinh grid concentrates mesh density near camera footsteps. A 1561x451 animated wave mesh curls overhead up to 1000 m high with shader-driven spindrift veins.
+- **First-person helmet optics and telemetry.** Display-referred float compositing layers sea mist, flashing beacon halos, refractive glass droplets along the visor rim, live countdown clock, dynamic distance targets, rising 84 to 178 BPM ECG trace.
 - **Physics-synced stereo audio.** Every foot splash locks to camera stride troughs. Heartbeat audio shares the exact cardiac phase curve driving the visor ECG. A complete 0.4 s audio vacuum precedes vertical rocket ignition and pipe organ climax.
 
 ### Visual Gallery
@@ -141,7 +141,7 @@ The astronaut steps off the lander ramp into knee-deep alien water. Distant clou
 
 | Stepping Off the Ramp · F0012 | Rising Tsunami Horizon · F0223 |
 |---|---|
-| ![Tidal Horizon Act I Ramp](films/tidal_horizon/assets/gallery/act1_ramp.jpg) | ![Tidal Horizon Act I Wave](films/tidal_horizon/assets/gallery/act1_wave.jpg) |
+| ![Example 2 Act I Ramp](examples/example_2/assets/gallery/act1_ramp.jpg) | ![Example 2 Act I Wave](examples/example_2/assets/gallery/act1_wave.jpg) |
 
 #### Act II · Data Core Recovery and Sprint · 00:10 to 00:23 · Frames 301 to 690
 
@@ -149,7 +149,7 @@ An EVA glove grabs the weathered orange flight recorder at the smoking wreckage.
 
 | Recovering the Data Core · F0365 | Sprint Back to Lander · F0506 |
 |---|---|
-| ![Tidal Horizon Act II Black Box](films/tidal_horizon/assets/gallery/act2_blackbox.jpg) | ![Tidal Horizon Act II Sprint](films/tidal_horizon/assets/gallery/act2_sprint.jpg) |
+| ![Example 2 Act II Black Box](examples/example_2/assets/gallery/act2_blackbox.jpg) | ![Example 2 Act II Sprint](examples/example_2/assets/gallery/act2_sprint.jpg) |
 
 #### Act III · Airlock Seal and Orbital Escape · 00:23 to 00:36 · Frames 691 to 1080
 
@@ -157,11 +157,11 @@ The rear ramp slams shut against the towering dark wall. Canopy view locks onto 
 
 | Sealing Rear Airlock · F0723 | Cockpit Ignition Lock · F0781 |
 |---|---|
-| ![Tidal Horizon Act III Sealing](films/tidal_horizon/assets/gallery/act3_sealing.jpg) | ![Tidal Horizon Act III Cockpit](films/tidal_horizon/assets/gallery/act3_cockpit.jpg) |
+| ![Example 2 Act III Sealing](examples/example_2/assets/gallery/act3_sealing.jpg) | ![Example 2 Act III Cockpit](examples/example_2/assets/gallery/act3_cockpit.jpg) |
 
 | Vertical Ion Liftoff · F0804 | Crest Clearance Ascent · F0968 |
 |---|---|
-| ![Tidal Horizon Act III Ignition](films/tidal_horizon/assets/gallery/act3_ignition.jpg) | ![Tidal Horizon Act III Ascent](films/tidal_horizon/assets/gallery/act3_ascent.jpg) |
+| ![Example 2 Act III Ignition](examples/example_2/assets/gallery/act3_ignition.jpg) | ![Example 2 Act III Ascent](examples/example_2/assets/gallery/act3_ascent.jpg) |
 
 ---
 
@@ -181,10 +181,10 @@ cd Script2Cinema
 pip install -r requirements.txt
 ```
 
-### Reproduce Layer N
+### Reproduce Example 1
 
 ```bash
-cd films/layer_n
+cd examples/example_1
 
 # 1. Generate procedural textures
 python3 -m src.core.textures
@@ -202,19 +202,19 @@ python3 -m src.post.grade --full
 # 5. Synthesize the 48 kHz stereo soundtrack
 python3 -m src.post.audio
 
-# 6. Audit all frames and encode output/layer_n.mp4
+# 6. Audit all frames and encode output/example_1.mp4
 python3 -m src.post.master
 ```
 
-### Reproduce Tidal Horizon
+### Reproduce Example 2
 
 ```bash
-cd films/tidal_horizon
+cd examples/example_2
 
 # 1. Bake procedural tsunami and sky flow maps
 python3 -m src.core.textures
 
-# 2. Optional: save packed hero snapshot build/tidal_horizon/tidal_horizon.blend
+# 2. Optional: save packed hero snapshot build/example_2/example_2.blend
 blender -b --python-exit-code 1 -P src/scenes/build.py
 
 # 3. Render 16 preview keyframes or all 1080 frames
@@ -230,7 +230,7 @@ python3 -m src.post.grade --full
 # 6. Synthesize the 48 kHz stereo soundtrack
 python3 -m src.post.audio
 
-# 7. Audit all frames and encode output/tidal_horizon.mp4
+# 7. Audit all frames and encode output/example_2.mp4
 python3 -m src.post.master
 ```
 
@@ -240,13 +240,13 @@ python3 -m src.post.master
 #### CPU Single-Frame Smoke Test
 
 ```bash
-# Film 1
-cd films/layer_n
+# Example 1
+cd examples/example_1
 python3 -m src.rendering.dispatcher --backend CPU 74 391 810
 python3 -m src.post.grade 74 391 810
 
-# Film 2
-cd films/tidal_horizon
+# Example 2
+cd examples/example_2
 python3 -m src.rendering.dispatcher --backend CPU 12 223 804
 python3 -m src.post.grade 12 223 804
 ```
@@ -260,12 +260,12 @@ python3 -m src.rendering.dispatcher --full \
   --exclude-gpus 0
 ```
 
-#### Re-Bake Layer N Nested Plates
+#### Re-Bake Example 1 Nested Plates
 
-Tracked plates in `films/layer_n/assets/plates/` allow single-pass builds. Fresh plate generation uses two steps.
+Tracked plates in `examples/example_1/assets/plates/` allow single-pass builds. Fresh plate generation uses two steps.
 
-1. Run `blender -b --python-exit-code 1 -P src/scenes/build.py -- --macro`, render frame 270, copy `build/layer_n/raw/0270.png` to `assets/plates/viewport.png`.
-2. Run `python3 -m src.core.textures`, rebuild the full scene, render frame 532, copy `build/layer_n/raw/0532.png` to `assets/plates/penthouse_window.png`, rebuild `build/layer_n/layer_n.blend`.
+1. Run `blender -b --python-exit-code 1 -P src/scenes/build.py -- --macro`, render frame 270, copy `build/example_1/raw/0270.png` to `assets/plates/viewport.png`.
+2. Run `python3 -m src.core.textures`, rebuild the full scene, render frame 532, copy `build/example_1/raw/0532.png` to `assets/plates/penthouse_window.png`, rebuild `build/example_1/example_1.blend`.
 
 </details>
 
@@ -275,8 +275,8 @@ Tracked plates in `films/layer_n/assets/plates/` allow single-pass builds. Fresh
 
 ```text
 Script2Cinema/
-├── films/
-│   ├── layer_n/
+├── examples/
+│   ├── example_1/
 │   │   ├── assets/
 │   │   │   ├── diagrams/              # pipeline.png, techniques.png
 │   │   │   ├── gallery/               # Decoded 1080p stills and 4x4 contact sheet
@@ -287,7 +287,7 @@ Script2Cinema/
 │   │       ├── scenes/                # act1_impact.py, act2_studio.py, act3_metropolis.py, build.py
 │   │       ├── rendering/             # worker.py, dispatcher.py
 │   │       └── post/                  # optics.py, grade.py, audio.py, master.py
-│   └── tidal_horizon/
+│   └── example_2/
 │       ├── assets/
 │       │   ├── diagrams/              # pipeline.png
 │       │   └── gallery/               # Decoded 1080p stills and 4x4 contact sheet
@@ -308,13 +308,13 @@ Build caches in `build/` and rendered masters in `output/` stay gitignored.
 
 ## Master Specifications
 
-| Parameter | Layer N | Tidal Horizon |
+| Parameter | Example 1 | Example 2 |
 |---|---|---|
 | Resolution and Rate | 1920x1080 · 30 fps · 1020 frames · 34.00 s | 1920x1080 · 30 fps · 1080 frames · 36.00 s |
 | Render Engine | Blender 4.2 LTS · Cycles · AgX Medium High Contrast | Blender 4.2 LTS · Cycles · AgX Medium High Contrast |
 | Video Bitstream | H.264 · yuv420p · CRF 17 · slow · faststart | H.264 · yuv420p · CRF 17 · slow · faststart |
 | Audio Stream | 48 kHz Stereo PCM to AAC 192 kbps · peak 0.85 | 48 kHz Stereo PCM to AAC 192 kbps · peak 0.85 |
-| Release Asset | [`layer_n.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/layer_n.mp4) · 219 MiB | [`tidal_horizon.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/tidal_horizon.mp4) · 127 MiB |
+| Release Asset | [`example_1.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/example_1.mp4) · 219 MiB | [`example_2.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/example_2.mp4) · 127 MiB |
 
 ---
 
