@@ -57,7 +57,7 @@ def verify_inputs():
             2,
         )
         a = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, 2)
-        assert not a[26 * 48000 : int(26.4 * 48000)].any()
+        assert not a[int(23.6 * 48000) : int(24.3 * 48000)].any()
         assert 0.849 < np.abs(a.astype(float)).max() / 32768 < 0.851
 
 

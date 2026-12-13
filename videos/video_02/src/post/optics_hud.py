@@ -1,4 +1,4 @@
-"""Lens, storm atmosphere, wind-whipped spray, visor droplets, crisis HUD, and title typography.
+"""IMAX anamorphic bloom, relativistic flares, cockpit crisis HUD, and title compositing.
 
 Operates on float32 BGR display-referred frames (1920x1080).
 """
@@ -18,264 +18,151 @@ cv.setNumThreads(4)
 
 
 def clip(a):
-    return np.clip(a, 0, 1)
-
-
-def haze(t):
-    rng = np.random.default_rng(51)
-    field = np.zeros((H, W), "f")
-    for i in range(8):
-        w, h = 10 << i, 6 << i
-        noise = rng.standard_normal((h, w), dtype="f")
-        field += 0.72**i * cv.remap(
-            noise,
-            (X + 42 * t) * (w / W),
-            (Y + 18 * t) * (h / H),
-            cv.INTER_CUBIC,
-            borderMode=cv.BORDER_WRAP,
-        )
-    return field
+    return np.clip(a, 0.0, 1.0)
 
 
 def mix(im, color, a):
     im += (np.asarray(color, "f") - im) * clip(a)[:, :, None]
 
 
-def atmosphere(im, t, n):
-    (x, y, z), yaw, pitch, roll, lens = pose(t)
-    focal = lens * W / 36
-    horizon = 540 + focal * tan(radians(pitch)) - (X - 960) * tan(radians(roll))
-    d = Y - horizon
-    eclipse = smooth(7.5, 23.5, t) * (1.0 - smooth(30.4, 32.8, t))
+def anamorphic_bloom(im, t):
+    """Restrained 65mm IMAX highlight halation + delicate horizontal anamorphic streak flare."""
+    hot = clip((im - 208.0) / 47.0) ** 2.6
+    small = cv.resize(hot, (480, 270), interpolation=cv.INTER_AREA)
+    for k, gain in [(4.5, 18.0), (16.0, 14.0), (50.0, 11.0)]:
+        im += gain * cv.resize(cv.GaussianBlur(small, (0, 0), k / 4.0), (W, H))
 
-    # Cold coastal storm mist hugging the horizon & blending the wave base into atmosphere
-    if t < 24.85 and not 11.5 < t < 12.8:
-        fog_band = np.exp(-abs(d + 12 + n * 16) / (68 + 38 * eclipse)) * (0.28 + 0.09 * n)
-        if 14.5 < t < 17.3 or 19.7 < t < 23.2:
-            fog_band *= clip((abs(U) - 0.05) * 2.5) * 0.85
-        mist_tone = [165 - 88 * eclipse, 162 - 84 * eclipse, 152 - 78 * eclipse]
-        mix(im, mist_tone, fog_band)
-
-    # Wreckage smoke column & red distress beacon glare when facing wreckage
-    looking_at_wreck = abs(yaw) < 42 and (t < 11.4 or 12.9 < t < 14.2 or 17.6 < t < 19.3)
-    if looking_at_wreck:
-        l = 96 - y
-        if l > 2:
-            depth = l * cos(radians(pitch)) + (4.4 - z) * sin(radians(pitch))
-            if depth > 2:
-                cy = 540 + focal * tan(radians(pitch) - atan((4.4 - z) / l))
-                cx = 960 - (1.44 + x) * focal / depth + (cy - 540) * tan(radians(roll))
-                h = (horizon - Y) * l / focal
-                smoke = clip(0.52 + 0.20 * n) * np.exp(
-                    -((X - cx - (2.4 + 0.65 * h) * focal / l) / (focal / l * (1.3 + 0.28 * abs(h)))) ** 2
-                )
-                mix(im, [20, 21, 22], smoke * clip(h * 0.85) * clip(1 - h / 16) * smooth(2, 7, l))
-                q = np.hypot(X - cx, Y - cy)
-                flash = 0.58 + 0.42 * max(0, cos(6 * t)) ** 4
-                halo = flash * (np.exp(-q / 28) * 0.90 + np.exp(-q / 6.5) * 2.3)
-                im += halo[:, :, None] * np.array([4, 10, 224], "f")
-                pathlight = (
-                    np.exp(-abs(X - cx + n * 7) / 13)
-                    * np.exp(-abs(d - 58) / 67)
-                    * clip(d / 28)
-                )
-                im[:, :, 2] += flash * pathlight * clip(0.45 + n * 0.33) * 185
-
-    # Organic wind-whipped storm spray streaks (outside cargo bay only, varied length/angle, soft blur!)
-    if 1.8 < t < 23.4 and not 11.4 < t < 12.7:
-        storm_lvl = smooth(3.0, 22.0, t)
-        count = int(180 + 540 * storm_lvl)
-        rng = np.random.default_rng(int(t * 24))
-        spray = np.zeros_like(X)
-        base_wx = (20.0 + 52.0 * storm_lvl) * (-1 if abs(yaw) > 90 else 1)
-        base_wy = -5.0 - 14.0 * storm_lvl
-        for _ in range(count):
-            sx = rng.uniform(-100, W + 100)
-            sy = rng.uniform(0, H)
-            length = rng.uniform(0.25, 1.95)
-            jitter = rng.uniform(-0.22, 0.22)
-            wx = base_wx * length * (1.0 + jitter)
-            wy = base_wy * length * (1.0 - jitter)
-            edge_bias = 0.25 + 0.75 * max(abs((sx - 960) / 960), max(0.0, (sy - 480) / 600))
-            alpha = rng.uniform(0.03, 0.20) * edge_bias * (0.4 + 0.75 * storm_lvl)
-            cv.line(
-                spray,
-                (int(sx), int(sy)),
-                (int(sx + wx), int(sy + wy)),
-                alpha,
-                1,
-                cv.LINE_AA,
-            )
-        spray = cv.GaussianBlur(spray, (0, 0), 1.8)
-        spray_col = [205 - 55 * eclipse, 204 - 52 * eclipse, 198 - 48 * eclipse]
-        mix(im, spray_col, spray)
-
-    # Subtle billowing mist rush at liftoff (leaves monster dark wave wall crisp behind the spacecraft!)
-    if 26.4 <= t < 27.9:
-        base = 740 + 70 * np.sin(U * 5.0 + t * 5.0) + 45 * n
-        veil = clip((Y - base) * 0.011) * np.exp(-((Y - 830) / 220) ** 2) * clip(0.50 + n * 0.25)
-        mix(im, [222, 234, 244], veil * 0.34 * (1.0 - smooth(26.9, 27.9, t)))
-
-    # Clean high-altitude backlit rim glow as ship slices past the 1,000m crest (NO blotchy spots on ship!)
-    if 29.8 < t < 33.2:
-        crest_pass = smooth(29.8, 31.4, t) * (1.0 - smooth(32.1, 33.2, t))
-        edge_mist = clip((abs(U) - 0.35) * 1.1) * 0.22 * crest_pass
-        mix(im, [208, 220, 228], edge_mist)
-
-    # Gargantua silhouette & pale gravitational lensing ring visible early and after orbital breakout
-    if t < 4.5 or t > 32.4:
-        q = smooth(32.4, 33.3, t) if t > 30 else 1.0 - smooth(1.8, 4.5, t)
-        a = X - (1430 if t < 5 else 1400 + 42 * (t - 33))
-        b = Y - (-99 if t < 5 else -315)
-        r = np.hypot(a, b)
-        radius = 286 if t < 5 else 610
-        veil = clip(0.72 + n * 0.16) * q * clip((-d - 65) / 104)
-        mix(im, [72, 58, 46], clip((radius - r) * 0.66) * veil * (0.36 if t < 5 else 0.86))
-        ring = np.exp(-abs(r - radius) / 6) + 0.38 * np.exp(-abs(r - radius) / 36)
-        streak = abs(b - (-a * 0.22 + radius * 0.71))
-        ring += (np.exp(-streak / 2.1) + 0.29 * np.exp(-streak / 14)) * clip(
-            (abs(a) - radius * 0.41) * 0.02
-        )
-        im += np.array([68, 86, 102], "f") * (ring * veil)[:, :, None]
+    flare_src = clip((im - 224.0) / 31.0) ** 3.2
+    f_small = cv.resize(flare_src, (480, 270), interpolation=cv.INTER_AREA)
+    streak = cv.GaussianBlur(f_small, (0, 0), sigmaX=48.0, sigmaY=1.1)
+    streak_full = cv.resize(streak, (W, H))
+    blueshift = smooth(22.4, 23.8, t) * (1.0 - smooth(24.25, 24.45, t))
+    tint = np.array([0.80 + 0.55 * blueshift, 0.94, 1.15 - 0.35 * blueshift], dtype="f")
+    im += 21.0 * streak_full * tint[None, None, :]
 
 
-def bloom(im, t):
-    hot = clip((im - 205) / 48) ** 3
-    hot *= clip((im.max(2) - im.min(2) + 6) / 52)[:, :, None]
-    if t >= 26.4:
-        ion = clip((im[:, :, 0] - 230) * 0.16) * clip((im[:, :, 0] - im[:, :, 2] - 4) / 18)
-        hot += ion[:, :, None] * np.array([3.2, 1.8, 0.6], "f")
-    for k, gain in [(4, 46), (17, 32), (55, 24)]:
-        small = cv.resize(hot, (480, 270), interpolation=cv.INTER_AREA)
-        im += gain * cv.resize(cv.GaussianBlur(small, (0, 0), k / 4), (W, H))
+def chromatic_shear(im, amount):
+    """Subtle optical radial RGB chromatic aberration under extreme tidal gravitational lensing."""
+    if amount <= 0.0005:
+        return im
+    shift_r = 1.0 + amount
+    shift_b = 1.0 - amount
+    xr = (X - 960.0) * shift_r + 960.0
+    yr = (Y - 540.0) * shift_r + 540.0
+    xb = (X - 960.0) * shift_b + 960.0
+    yb = (Y - 540.0) * shift_b + 540.0
+    out = im.copy()
+    out[:, :, 2] = cv.remap(im[:, :, 2], xr, yr, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT)
+    out[:, :, 0] = cv.remap(im[:, :, 0], xb, yb, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT)
+    return out
 
 
-def glass(im, t, n):
-    rain = smooth(3.5, 21.0, t)
-    rng = np.random.default_rng(366)
-    # Foggy breathing condensation around helmet visor edge rising with panic!
-    breath_fog = clip((R - 0.68) * 0.40) * clip(0.55 + 0.24 * n) * (0.35 + 0.48 * rain * (0.5 + 0.5 * sin(t * 5.2)))
-    mix(im, [178, 184, 188], breath_fog)
-
-    depth = np.zeros_like(X)
-    for _ in range(int(180 + rain * 580)):
-        gx = rng.integers(W)
-        gy = int((rng.integers(H) + t * rng.uniform(4, 24)) % H)
-        r = int(min(7, 1 + rng.exponential(1.85)))
-        angle = rng.uniform(-16, 16)
-        if max(abs(U[gy, gx]), abs(V[gy, gx])) < 0.72:
-            continue
-        cv.ellipse(depth, (gx, gy), (r, round(r * 1.35)), angle, 0, 360, float(r), -1)
-    depth = cv.GaussianBlur(depth, (0, 0), 1.3)
-    dx = cv.Sobel(depth, -1, 1, 0)
-    dy = cv.Sobel(depth, -1, 0, 1)
-    droplets = cv.remap(im, X - 0.68 * dx, Y - 0.80 * dy, cv.INTER_LINEAR, borderMode=cv.BORDER_REFLECT)
-    droplets += np.clip(dy * 2.2, -16, 44)[:, :, None]
-    mix(im, droplets, clip(depth * 0.45) * 0.42)
-
-    rim = U**4 + V**4 * 0.51
-    im *= 1 - 0.90 * clip((rim - 1.015) * 34)[:, :, None]
-    im += np.exp(-abs(rim - 1.022) * 95)[:, :, None] * 34
-
-
-def hud(im, t):
+def cockpit_hud(im, t):
     layer = Image.new("RGBA", (W, H))
     draw = ImageDraw.Draw(layer)
-    white = (220, 245, 250, 218)
-    amber = (255, 182, 68, 238)
-    red = (255, 52, 42, 250)
+    cyan = (198, 242, 255, 215)
+    amber = (255, 188, 72, 238)
+    red = (255, 58, 44, 248)
 
-    def text(x, y, s, size=18, color=white, anchor="lm", style="mono"):
+    def text(x, y, s, size=18, color=cyan, anchor="lm", style="mono"):
         font = ImageFont.truetype(find_font(style), size)
         draw.text(
-            (x, y), s, color, font, anchor=anchor, stroke_width=1, stroke_fill=(4, 10, 16, 145)
+            (x, y), s, color, font, anchor=anchor, stroke_width=1, stroke_fill=(4, 8, 14, 175)
         )
 
-    if t >= 33.5:
-        im *= 1 - 0.967 * smooth(33.5, 34.65, t)
-        if t >= 34.15:
-            text(960, 513, "T I D A L    H O R I Z O N", 83, (239, 244, 245, 255), "mm", "extralight")
-            text(960, 629, "1 HR = 7 YRS", 21, (159, 186, 201, 255), "mm")
-    elif t < 26.4:
-        text(144, 78, "PLANET: MILLER  //  GRAVITY: 1.3G", 17)
-        text(144, 104, "TIME DILATION: 1 HR = 7 YRS", 17)
-        t_col = red if t >= 17.4 else white
-        text(960, 82, "00:%05.2f" % (36 - t), 43, t_col, "mm")
+    if t >= 33.4:
+        im *= 1.0 - 0.965 * smooth(33.4, 34.45, t)
+        if t >= 34.0:
+            a = int(255 * smooth(34.0, 34.65, t) * (1.0 - smooth(35.55, 36.0, t)))
+            text(960, 505, "E V E N T    H O R I Z O N", 78, (246, 238, 220, a), "mm", "extralight")
+            text(960, 616, "R  =  2 G M  /  c²", 22, (215, 178, 112, a), "mm")
+    elif 11.0 <= t < 17.5 or 21.5 <= t < 23.6:
+        rs = pod_distance_rs(t)
+        temp = hull_temp_k(t)
+        gload = g_force(t)
+        crit = t >= 14.5
+        blink = int(t * 7.0) % 2 == 0
+        main_col = red if (t >= 21.5 or (crit and blink)) else amber if crit else cyan
 
-        pulse = bpm(t)
-        col = white if pulse < 150 else red
-        text(144, 961, str(pulse), 35, col)
-        text(222, 966, "BPM", 17, col)
-        pts = []
-        for i in range(224):
-            a = (i / 105 - beats(t) + 0.33 - 223 / 105) % 1
-            wave = sum(
-                h * exp(-((a - c) / w) ** 2)
-                for c, h, w in [
-                    (0.15, 4, 0.04),
-                    (0.29, -8, 0.019),
-                    (0.33, 31, 0.019),
-                    (0.37, -14, 0.025),
-                    (0.61, 7, 0.065),
-                ]
-            )
-            pts.append((286 + i, round(963 - wave)))
-        draw.line(pts, fill=col, width=2)
+        text(108, 72, f"TARGET: GARGANTUA  //  DIST: {rs:4.2f} Rs", 17, cyan)
+        text(108, 98, f"HULL TEMP: {temp:4d} K  //  LOAD: {gload:4.1f} G", 17, main_col)
 
-        y = pose(t)[0][1]
-        wave_dist = max(15, round(surge(t) - y - 55))
-        blink = int(t * 6) % 2 == 0
-        if t < 12.48:
-            s, scol = "BLACK BOX  ·  %02dm" % max(1, round(95 - y)), white
-        elif t < 14.9:
-            s, scol = "DATA CORE SECURED  //  ABORT TO LANDER", amber
-        elif 17.4 <= t < 19.65:
-            s, scol = (
-                "WARNING  //  WAVE WALL  %03dm" % wave_dist,
-                red if blink else amber,
-            )
-        elif t < 23.4:
-            s, scol = "RANGER  ·  %02dm  //  WAVE %03dm" % (max(0, round(y - 7)), wave_dist), amber if t > 19.6 else white
-        elif t < 24.85:
-            s, scol = "SEALING AIRLOCK  //  BRACE FOR IMPACT", red if blink else amber
+        rem = max(0.0, 23.6 - t)
+        text(960, 76, f"T - 00:{rem:05.2f}", 38, red if rem < 9.0 else amber, "mm")
+
+        for a0 in range(0, 360, 90):
+            draw.arc((936, 516, 984, 564), a0 - 15, a0 + 15, main_col, width=2)
+
+        integ = max(4, round(100 - 94 * smooth(11.0, 23.5, t)))
+        text(108, 962, f"HULL INTEGRITY  {integ:02d}%", 18, main_col)
+        draw.rectangle((352, 954, 560, 970), outline=main_col, width=2)
+        fill_w = max(4, round(204 * (integ / 100.0)))
+        draw.rectangle((354, 956, 354 + fill_w, 968), fill=main_col)
+
+        td = "INF" if t > 22.8 else f"{1.0 / max(0.015, 1.0 - 1.0 / max(1.01, rs)):5.1f}x"
+        text(1812, 962, f"TIME DILATION  {td}", 18, amber if t < 21.5 else red, "rm")
+
+        if t < 13.8:
+            msg, mcol = "GRAVITATIONAL CAPTURE  //  ORBIT DECAYING", amber
+        elif t < 17.5:
+            msg, mcol = "WARNING  //  TIDAL SHEAR CRITICAL  //  DEBRIS FIELD", red if blink else amber
         else:
-            s, scol = "RAMP LOCKED  //  MAIN ENGINES ARMED", red if t > 25.8 else amber
-        cy = 823 if 11.3 < t < 13 or t > 22.4 else 688
-        text(960, cy, s, 19, scol, "mm")
-        for a in range(0, 360, 90):
-            draw.arc((942, 522, 978, 558), a - 14, a + 14, white, width=2)
+            msg, mcol = "EVENT HORIZON BREACH  //  TELEMETRY LOST", red if blink else (255, 220, 220, 250)
+        text(960, 818, msg, 20, mcol, "mm")
+
     overlay = np.asarray(layer)
-    mix(im, overlay[:, :, :3][:, :, ::-1], overlay[:, :, 3].astype("f") / 255)
+    mix(im, overlay[:, :, :3][:, :, ::-1], overlay[:, :, 3].astype("f") / 255.0)
 
 
 def finish_frame(raw, f):
     im = raw.astype("f")
-    t = (f - 1) / 30
-    n = haze(t)
-    atmosphere(im, t, n)
-    bloom(im, t)
+    t = (f - 1) / 30.0
 
-    # Impact impulse screen-space shock shake at airlock slam (24.54s) and ignition (26.4s)
-    shock = 0.0
-    if 24.52 <= t <= 24.88:
-        shock = 11.0 * exp(-12.0 * (t - 24.52))
-    elif 26.40 <= t <= 27.15:
-        shock = 14.0 * exp(-5.0 * (t - 26.40))
-    if shock > 0.3:
-        rng_s = np.random.default_rng(f * 37)
-        sx = float(rng_s.uniform(-shock, shock))
-        sy = float(rng_s.uniform(-shock, shock))
+    # Subtle realistic optical chromatic shear near Event Horizon breach (zero cartoon RGB split!)
+    shear = 0.0045 * smooth(19.0, 23.55, t) * (1.0 - smooth(23.60, 23.66, t))
+    if shear > 0.0005:
+        im = chromatic_shear(im, shear)
+
+    anamorphic_bloom(im, t)
+
+    # Subtle radial plasma ember streaks across cockpit windshield during peak Act II dive
+    if (14.2 <= t < 17.5) or (21.5 <= t < 23.6):
+        lvl = smooth(14.2, 17.2, t) if t < 18 else 1.0
+        rng = np.random.default_rng(f * 13)
+        streak_im = np.zeros((H, W), dtype="f")
+        for _ in range(int(14 + 28 * lvl)):
+            x0 = rng.uniform(100, W - 100)
+            y0 = rng.uniform(70, H - 150)
+            dx = (x0 - 960.0) * rng.uniform(0.14, 0.34)
+            dy = (y0 - 540.0) * rng.uniform(0.14, 0.34)
+            cv.line(streak_im, (int(x0), int(y0)), (int(x0 + dx), int(y0 + dy)), rng.uniform(0.22, 0.8), 1, cv.LINE_AA)
+        streak_im = cv.GaussianBlur(streak_im, (0, 0), 1.8)
+        im += streak_im[:, :, None] * np.array([28.0, 110.0, 255.0], dtype="f") * (0.28 * lvl)
+
+    # Blinding relativistic blue-white flash right at Event Horizon crossing (23.52..23.65s)
+    if 23.48 <= t <= 23.72:
+        flash = exp(-((t - 23.58) / 0.045) ** 2)
+        im += flash * np.array([255.0, 240.0, 210.0], dtype="f")
+
+    # Warm golden awakening flash entering the 5D Tesseract (24.30..24.75s)
+    if 24.30 <= t <= 24.85:
+        flash = exp(-((t - 24.32) / 0.14) ** 2)
+        im += flash * np.array([85.0, 185.0, 255.0], dtype="f") * 0.72
+
+    # Screen-space structural buffeting shake during intense cockpit shear
+    if (15.0 <= t < 17.5) or (21.5 <= t < 23.6):
+        amp = 3.2 * smooth(15.0, 17.4, t) if t < 18 else 5.8 * smooth(21.5, 23.5, t)
+        rng_s = np.random.default_rng(f * 41)
+        sx = float(rng_s.uniform(-amp, amp))
+        sy = float(rng_s.uniform(-amp, amp))
         im = cv.warpAffine(im, np.float32([[1, 0, sx], [0, 1, sy]]), (W, H), borderMode=cv.BORDER_REFLECT)
 
-    if t < 26.4:
-        glass(im, t, n)
+    # Rich IMAX 70mm contrast, crisp deep blacks & fine organic film grain
+    im = (im - 102.0) * 1.08 + 99.0
+    vig = 0.18 if (11.0 <= t < 17.5 or 21.5 <= t < 23.6) else 0.10
+    im *= 1.0 - vig * (R[:, :, None] ** 1.35)
+    im += np.random.default_rng(f).standard_normal(R.shape, dtype="f")[:, :, None] * 1.55
+    im = np.clip(im, 1.0, 255.0)
 
-    # Cold cinematic storm grade: crisp dark shadows, cool marine highlights
-    im = (im - 106.0) * 1.095 + 102.0
-    im[:, :, 0] *= 1.035  # subtle cool steel-blue lift
-    im[:, :, 2] *= 0.975  # restrain warm muddiness outside practical lights
-    im *= 1 - (0.165 if t < 26.4 else 0.090) * R[:, :, None] ** 1.35
-    im += np.random.default_rng(f).standard_normal(R.shape, dtype="f")[:, :, None] * 1.85
-    im = np.clip(im, 2, 255)
-    hud(im, t)
-    return np.clip(im, 0, 255).astype("uint8")
+    cockpit_hud(im, t)
+    return np.clip(im, 0.0, 255.0).astype("uint8")

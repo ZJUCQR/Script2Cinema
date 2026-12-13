@@ -1,4 +1,4 @@
-"""Physically-based Cycles shaders for stormy alien ocean, 1,000m curling wave, mist, and lander."""
+"""Relativistic Cycles shaders: Gargantua solar plasma, Doppler beaming, dark spacecraft, 5D Tesseract."""
 
 import math
 import bpy
@@ -30,29 +30,7 @@ def image(name, colorspace="sRGB"):
     return img
 
 
-def mat(name, color, rough=0.34, metal=0, emit=0, bump=0, coat=0):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    tree = m.node_tree
-    p = tree.nodes.get("Principled BSDF")
-    for k, v in [
-        ("Base Color", (*color, 1)),
-        ("Roughness", rough),
-        ("Metallic", metal),
-        ("Emission Color", (*color, 1)),
-        ("Emission Strength", emit),
-        ("Coat Weight", coat),
-    ]:
-        p.inputs[k].default_value = v
-    if bump:
-        pos = node(tree, "NewGeometry").outputs["Position"]
-        n = node(tree, "TexNoise", Vector=pos, Scale=4.0, Detail=6.0, Roughness=0.62)
-        b = node(tree, "Bump", Height=n.outputs[0], Strength=0.35, Distance=bump)
-        tree.links.new(b.outputs[0], p.inputs["Normal"])
-    return m
-
-
-def mathnode(tree, op, a, b):
+def mathnode(tree, op, a, b=0.0):
     n = node(tree, "Math")
     n.operation = op
     for i, v in enumerate([a, b]):
@@ -63,7 +41,7 @@ def mathnode(tree, op, a, b):
     return n.outputs[0]
 
 
-def vecmath(tree, op, a, b):
+def vecmath(tree, op, a, b=(0.0, 0.0, 0.0)):
     n = node(tree, "VectorMath")
     n.operation = op
     for i, v in enumerate([a, b]):
@@ -74,381 +52,308 @@ def vecmath(tree, op, a, b):
     return n.outputs[0]
 
 
-def materials(t):
-    # Dramatic eclipse darkening as the 1,000m wave swallows the sky (legible storm shadow, never pitch black!)
-    eclipse = smooth(7.5, 23.5, t) * (1.0 - smooth(30.2, 32.6, t))
-    breakout = smooth(30.6, 33.4, t)
+def pbr(name, color, rough=0.32, metal=0.2, emit=0.0, emit_col=None, bump=0.0, coat=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    tr = m.node_tree
+    p = tr.nodes["Principled BSDF"]
+    p.inputs["Base Color"].default_value = (*color, 1.0)
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Metallic"].default_value = metal
+    p.inputs["Emission Color"].default_value = (*(emit_col or color), 1.0)
+    p.inputs["Emission Strength"].default_value = emit
+    p.inputs["Coat Weight"].default_value = coat
+    if bump:
+        pos = node(tr, "TexCoord").outputs["Object"]
+        n = node(tr, "TexNoise", Vector=pos, Scale=14.0, Detail=6.0, Roughness=0.62)
+        b = node(tr, "Bump", Height=n.outputs[0], Strength=0.35, Distance=bump)
+        tr.links.new(b.outputs[0], p.inputs["Normal"])
+    return m
 
-    # -------------------- WORLD STORM SKY --------------------
+
+def _build_accretion_material(name, t, gain=11.5, doppler_strength=0.68, is_halo=False):
+    """Luminous superheated solar-plasma Keplerian disk & Einstein lensing shader calibrated to AgX HDR.
+
+    Glows like incandescent stellar gas — rich molten orange-gold filaments transitioning seamlessly
+    to blazing ivory-gold on the approaching (-X) Doppler side, fading gossamer-soft into starry space!
+    """
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.cycles.emission_sampling = "NONE"
+    tr = m.node_tree
+    tr.nodes.clear()
+
+    uv = node(tr, "TexCoord").outputs["UV"]
+    sep_uv = node(tr, "SeparateXYZ", Vector=uv)
+    u_ang = sep_uv.outputs["X"]
+    v_rad = sep_uv.outputs["Y"]
+
+    omega = mathnode(tr, "DIVIDE", 0.14, mathnode(tr, "ADD", v_rad, 0.20))
+    u_rot = mathnode(tr, "ADD", u_ang, mathnode(tr, "MULTIPLY", omega, t))
+    comb = node(tr, "CombineXYZ", X=u_rot, Y=v_rad, Z=0.0)
+
+    tex = node(tr, "TexImage", Vector=comb.outputs[0])
+    tex.image = image("plasma", "Non-Color")
+    tex.extension = "REPEAT"
+    sep_c = node(tr, "SeparateColor", Color=tex.outputs[0])
+    heat = sep_c.outputs["Red"]
+    filaments = sep_c.outputs["Green"]
+    density = sep_c.outputs["Blue"]
+
+    # Subtle large-scale gaseous turbulence (smooth enough to read as glowing plasma, never woodgrain!)
+    opos = node(tr, "TexCoord").outputs["Object"]
+    anim_pos = vecmath(tr, "ADD", opos, (t * 18.0, -t * 10.0, 0.0))
+    n_micro = node(tr, "TexNoise", Vector=anim_pos, Scale=0.014, Detail=5.0, Roughness=0.58).outputs[0]
+    micro_mod = node(tr, "MapRange", Value=n_micro, Min=0.22, Max=0.80, **{"To Min": 0.58, "To Max": 1.32}).outputs[0]
+
+    # Relativistic Doppler beaming: approaching (-X) blazes ivory-gold; receding (+X) shifts deep molten amber-crimson
+    ox = node(tr, "SeparateXYZ", Vector=opos).outputs["X"]
+    doppler_u = node(tr, "MapRange", Value=ox, Min=-340.0, Max=340.0, **{"To Min": 1.0, "To Max": 0.0}).outputs[0]
+    doppler_gain = node(
+        tr, "MapRange", Value=doppler_u, Min=0.0, Max=1.0,
+        **{"To Min": 1.0 - 0.55 * doppler_strength, "To Max": 1.0 + 0.85 * doppler_strength},
+    ).outputs[0]
+
+    # Luminous blackbody plasma spectrum (NO dark muddy brown! Deep fiery ember -> solar gold -> blazing ivory!)
+    temp_sig = mathnode(
+        tr, "ADD",
+        mathnode(tr, "MULTIPLY", heat, 0.78),
+        mathnode(tr, "MULTIPLY", doppler_u, 0.28),
+    )
+    ramp = tr.nodes.new("ShaderNodeValToRGB")
+    cr = ramp.color_ramp
+    cr.elements[0].position = 0.04
+    cr.elements[0].color = (0.72, 0.10, 0.008, 1.0)
+    cr.elements[1].position = 0.34
+    cr.elements[1].color = (1.0, 0.38, 0.045, 1.0)
+    e2 = cr.elements.new(0.64)
+    e2.color = (1.0, 0.74, 0.28, 1.0)
+    e3 = cr.elements.new(0.86)
+    e3.color = (1.0, 0.93, 0.76, 1.0)
+    e4 = cr.elements.new(0.97)
+    e4.color = (1.0, 0.99, 0.96, 1.0)
+    tr.links.new(temp_sig, ramp.inputs["Fac"])
+
+    # Gossamer smooth outer radial dissolution (ZERO hard edge cliff on either disk or lensing halo!)
+    dens_mod = mathnode(tr, "MULTIPLY", density, micro_mod)
+    if is_halo:
+        # Smoothly dissolve outer Einstein crown into starry black space while staying luminous near the shadow!
+        halo_fade = mathnode(
+            tr, "POWER",
+            node(tr, "MapRange", Value=v_rad, Min=0.0, Max=0.88, **{"To Min": 1.0, "To Max": 0.0}).outputs[0],
+            2.25,
+        )
+        dens_mod = mathnode(tr, "MULTIPLY", dens_mod, halo_fade)
+        alpha_scale = 0.74
+    else:
+        # Inner equatorial belt denser (0.98) so it slices cleanly IN FRONT of the pitch-black Event Horizon!
+        disk_fade = mathnode(
+            tr, "POWER",
+            node(tr, "MapRange", Value=v_rad, Min=0.0, Max=0.96, **{"To Min": 1.0, "To Max": 0.0}).outputs[0],
+            1.45,
+        )
+        dens_mod = mathnode(tr, "MULTIPLY", dens_mod, disk_fade)
+        alpha_scale = 0.96
+
+    alpha = mathnode(tr, "MINIMUM", 0.985, mathnode(tr, "MULTIPLY", dens_mod, alpha_scale))
+
+    hot_boost = mathnode(tr, "ADD", 0.38, mathnode(tr, "MULTIPLY", filaments, 1.55))
+    strength = mathnode(tr, "MULTIPLY", mathnode(tr, "MULTIPLY", doppler_gain, hot_boost), gain)
+    em = node(tr, "Emission", Color=ramp.outputs["Color"], Strength=strength)
+
+    # Pure translucent glowing gas: dense incandescent inner belt occludes Event Horizon; wispy outer edge reveals stars!
+    mix = node(tr, "MixShader", Fac=alpha)
+    tr.links.new(node(tr, "BsdfTransparent").outputs[0], mix.inputs[1])
+    tr.links.new(em.outputs[0], mix.inputs[2])
+    node(tr, "OutputMaterial", Surface=mix.outputs[0])
+    return m
+
+
+def materials(t):
+    in_tesseract = t >= 24.3
+
+    # -------------------- WORLD BACKGROUND --------------------
     w = bpy.context.scene.world
     w.use_nodes = True
-    w.cycles.sampling_method = "MANUAL"
-    w.cycles.sample_map_resolution = 512
-    tree = w.node_tree
-    tree.nodes.clear()
-    tex = node(tree, "TexEnvironment")
-    tex.image = image("sky")
-    direction = node(tree, "TexCoord").outputs["Generated"]
-    pole = node(tree, "SeparateXYZ", Vector=direction).outputs["Z"]
-    clouds = node(tree, "TexNoise", Vector=direction, Scale=3.8, Detail=8.0, Roughness=0.64)
-    sky = node(tree, "MixRGB")
-    sky.inputs[1].default_value = (0.09, 0.13, 0.17, 1)
-    sky.inputs[2].default_value = (0.72, 0.76, 0.80, 1)
-    tree.links.new(clouds.outputs[0], sky.inputs[0])
-    mix = node(
-        tree,
-        "MixRGB",
-        Fac=node(
-            tree, "MapRange", Value=mathnode(tree, "ABSOLUTE", pole, 0), Min=0.72, Max=0.96
-        ).outputs[0],
-    )
-    tree.links.new(tex.outputs[0], mix.inputs[1])
-    tree.links.new(sky.outputs[0], mix.inputs[2])
-    # Dim sky sharply under the overhanging wave shadow, balanced crisp sunlight on breakout (no snow blow-out!)
-    world_strength = 1.48 - 0.88 * eclipse + 0.25 * breakout
-    bg = node(tree, "Background", Color=mix.outputs[0], Strength=world_strength)
-    node(tree, "OutputWorld", Surface=bg.outputs[0])
-
-    # -------------------- SHALLOW SURGING OCEAN (BRINE) --------------------
-    water = mat("Brine", (0.012, 0.025, 0.032), 0.065, 0.12)
-    tr = water.node_tree
-    p = tr.nodes["Principled BSDF"]
-    p.inputs["IOR"].default_value = 1.333
-    p.inputs["Coat Weight"].default_value = 0.85
-    p.inputs["Coat Roughness"].default_value = 0.05
-    coord = node(tr, "NewGeometry").outputs["Position"]
-
-    # Animated world-space retreating undertow foam streaks sucked fast toward the wave!
-    undertow_speed = 0.8 + 4.8 * smooth(4.0, 23.0, t)
-    drift_coord = vecmath(tr, "ADD", coord, (0.0, -t * undertow_speed, 0.0))
-    streak_coord = vecmath(tr, "MULTIPLY", drift_coord, (0.42, 0.065, 0.5))
-    streak_n1 = node(tr, "TexNoise", Vector=streak_coord, Scale=1.0, Detail=7.0, Roughness=0.68).outputs[0]
-    chop_coord = vecmath(tr, "MULTIPLY", drift_coord, (0.25, 0.35, 0.5))
-    streak_n2 = node(tr, "TexNoise", Vector=chop_coord, Scale=1.8, Detail=5.0, Roughness=0.60).outputs[0]
-    foam_raw = mathnode(tr, "MULTIPLY", streak_n1, streak_n2)
-    # Ramp undertow foam intensity as the crisis builds
-    foam_thresh = 0.44 - 0.14 * smooth(5.0, 22.0, t)
-    ocean_foam = node(
-        tr, "MapRange", Value=foam_raw, Min=foam_thresh, Max=foam_thresh + 0.12,
-        **{"To Min": 0.0, "To Max": 0.52 * smooth(2.0, 18.0, t)},
-    ).outputs[0]
-
-    # Extra boiling foam crater around thruster blast at liftoff (t >= 26.4)
-    if 26.4 <= t < 31.0:
-        d_blast = vecmath(tr, "DISTANCE", coord, (0.0, 4.0, 0.0))
-        rad_t = 9.0 + 18.0 * (t - 26.4)
-        ring_dist = mathnode(tr, "ABSOLUTE", mathnode(tr, "SUBTRACT", d_blast, rad_t), 0.0)
-        blast_ring = node(
-            tr, "MapRange", Value=ring_dist, Min=0.0, Max=9.5, **{"To Min": 0.88, "To Max": 0.0}
-        ).outputs[0]
-        blast_core = node(
-            tr, "MapRange", Value=d_blast, Min=0.0, Max=rad_t, **{"To Min": 0.65, "To Max": 0.0}
-        ).outputs[0]
-        blast_foam = mathnode(tr, "MAXIMUM", blast_ring, blast_core)
-        blast_foam = mathnode(tr, "MULTIPLY", blast_foam, 1.0 - smooth(28.5, 31.0, t))
-        ocean_foam = mathnode(tr, "MAXIMUM", ocean_foam, blast_foam)
-
-    col_mix = node(tr, "MixRGB", Fac=ocean_foam)
-    col_mix.inputs[1].default_value = (0.011, 0.023, 0.030, 1)
-    col_mix.inputs[2].default_value = (0.58, 0.63, 0.66, 1)
-    tr.links.new(col_mix.outputs[0], p.inputs["Base Color"])
-
-    # Glossy wet water (0.06) vs matte aerated foam (0.72)
-    r_mix = node(tr, "MapRange", Value=ocean_foam, Min=0.0, Max=1.0, **{"To Min": 0.06, "To Max": 0.72})
-    tr.links.new(r_mix.outputs[0], p.inputs["Roughness"])
-
-    # Atmospheric horizon distance mist blend (subtle cold marine haze, dimmed under eclipse!)
-    dist = node(tr, "CameraData").outputs["View Distance"]
-    mist = node(
-        tr, "MapRange", Value=dist, Min=90.0, Max=1400.0,
-        **{"To Min": 0.0, "To Max": 0.36 - 0.24 * eclipse},
-    ).outputs[0]
-    p.inputs["Emission Color"].default_value = (0.28, 0.35, 0.40, 1)
-    tr.links.new(mist, p.inputs["Emission Strength"])
-
-    # Multi-scale animated stormy ocean ripples
-    ripple_scale = 1.0 + 1.8 * smooth(3.0, 22.0, t)
-    vec = vecmath(tr, "MULTIPLY", drift_coord, (1.0, 2.3, 1.0))
-    normal = None
-    for freq, dist_b in [(0.38, 0.095 * ripple_scale), (1.8, 0.032 * ripple_scale), (11.0, 0.005)]:
-        n = node(tr, "TexNoise", Vector=vec, Scale=freq, Detail=5.0, Roughness=0.58)
-        b = node(tr, "Bump", Height=n.outputs[0], Strength=0.45, Distance=dist_b)
-        if normal:
-            tr.links.new(normal, b.inputs["Normal"])
-        normal = b.outputs[0]
-    tr.links.new(normal, p.inputs["Normal"])
-
-    if t > 30:
-        fade = node(tr, "MapRange", Value=dist, Min=3200.0, Max=24000.0)
-        blend = node(tr, "MixShader", Fac=fade.outputs[0])
-        tr.links.new(p.outputs[0], blend.inputs[1])
-        tr.links.new(node(tr, "BsdfTransparent").outputs[0], blend.inputs[2])
-        tr.links.new(blend.outputs[0], tr.nodes["Material Output"].inputs[0])
-
-    # -------------------- 1,000m CURLING MEGA-WAVE (TRUE PHYSICAL PBR!) --------------------
-    wave = mat("Spindrift", (0.015, 0.032, 0.042), 0.32, 0.02, 0.0)
-    wave.cycles.emission_sampling = "NONE"
-    tr = wave.node_tree
-    p = tr.nodes["Principled BSDF"]
-    p.inputs["IOR"].default_value = 1.333
-    p.inputs["Coat Weight"].default_value = 0.08
-    p.inputs["Coat Roughness"].default_value = 0.32
-    p.inputs["Specular IOR Level"].default_value = 0.22
-
-    uv_node = node(tr, "TexCoord")
-    uv_in = uv_node.outputs["UV"]
-    uv_y = node(tr, "SeparateXYZ", Vector=uv_in).outputs["Y"]
-    wpos = node(tr, "NewGeometry").outputs["Position"]
-
-    # Keep surge/foam UV vertically anchored so boiling foot stays at base and crest stays at lip!
-    # (Animated upward fluid motion comes from 3D world-space wpos_anim noise below.)
-    tex_col = node(tr, "TexImage", Vector=uv_in)
-    tex_col.image = image("surge", "sRGB")
-    tex_col.extension = "REPEAT"
-
-    tex_foam = node(tr, "TexImage", Vector=uv_in)
-    tex_foam.image = image("foam", "Non-Color")
-    tex_foam.extension = "REPEAT"
-
-    # Combine map foam with animated 3D world-space detail so close-ups NEVER blur!
-    wpos_anim = vecmath(tr, "ADD", wpos, (0.0, 0.0, -t * 28.0))
-    wpos_stretch = vecmath(tr, "MULTIPLY", wpos_anim, (0.045, 0.045, 0.012))
-    detail_n = node(tr, "TexNoise", Vector=wpos_stretch, Scale=1.0, Detail=8.0, Roughness=0.66).outputs[0]
-    fine_n = node(tr, "TexNoise", Vector=wpos_anim, Scale=0.14, Detail=6.0, Roughness=0.62).outputs[0]
-
-    # Modulate foam mask with 3D world-space foam lace
-    foam_3d = node(tr, "MapRange", Value=detail_n, Min=0.52, Max=0.76, **{"To Min": 0.0, "To Max": 0.65}).outputs[0]
-    foam_mask = mathnode(tr, "MAXIMUM", tex_foam.outputs[0], mathnode(tr, "MULTIPLY", foam_3d, tex_foam.outputs[0]))
-
-    # Realistic turbulent wet water (roughness 0.32) vs frothy aerated foam (roughness 0.88)
-    w_rough = node(tr, "MapRange", Value=foam_mask, Min=0.0, Max=1.0, **{"To Min": 0.32, "To Max": 0.88}).outputs[0]
-    tr.links.new(w_rough, p.inputs["Roughness"])
-    w_coat = node(tr, "MapRange", Value=foam_mask, Min=0.0, Max=0.75, **{"To Min": 0.08, "To Max": 0.0}).outputs[0]
-    tr.links.new(w_coat, p.inputs["Coat Weight"])
-
-    # World-space atmospheric aerial perspective (restrained above crest so backside stays deep stormy ocean!)
-    w_dist = node(tr, "CameraData").outputs["View Distance"]
-    haze_max_dist = 3400.0 - 1400.0 * smooth(2.0, 12.0, t)
-    haze_cap = max(0.24, 0.65 - 0.22 * eclipse - 0.34 * breakout)
-    haze_amt = node(
-        tr, "MapRange", Value=w_dist, Min=110.0, Max=max(560.0, haze_max_dist),
-        **{"To Min": 0.0, "To Max": haze_cap},
-    ).outputs[0]
-    haze_col_mix = node(tr, "MixRGB", Fac=haze_amt)
-    tr.links.new(tex_col.outputs[0], haze_col_mix.inputs[1])
-    haze_val = 0.40 - 0.18 * eclipse + 0.06 * breakout
-    haze_col_mix.inputs[2].default_value = (haze_val * 0.82, haze_val * 0.93, haze_val * 1.0, 1)
-    tr.links.new(haze_col_mix.outputs[0], p.inputs["Base Color"])
-
-    # Subtle physical backlit subsurface translucency in thin upper crest + storm-lit foam visibility
-    inv_foam = mathnode(tr, "SUBTRACT", 1.0, foam_mask)
-    crest_band = node(tr, "MapRange", Value=uv_y, Min=0.58, Max=0.92, **{"To Min": 0.0, "To Max": 1.0}).outputs[0]
-    lip_fade = node(tr, "MapRange", Value=uv_y, Min=0.93, Max=1.0, **{"To Min": 1.0, "To Max": 0.25}).outputs[0]
-    sss_mask = mathnode(tr, "MULTIPLY", mathnode(tr, "MULTIPLY", crest_band, lip_fade), inv_foam)
-    foam_fill = mathnode(tr, "MULTIPLY", foam_mask, 0.16 + 0.24 * eclipse - 0.12 * breakout)
-    emit_crest = mathnode(tr, "MULTIPLY", sss_mask, 0.34 - 0.06 * eclipse + 0.10 * breakout)
-    emit_haze = mathnode(tr, "MULTIPLY", haze_amt, 0.20 - 0.08 * eclipse - 0.10 * breakout)
-    emit_total = mathnode(tr, "ADD", mathnode(tr, "ADD", emit_crest, emit_haze), foam_fill)
-    emit_col = node(tr, "MixRGB", Fac=mathnode(tr, "MINIMUM", 1.0, mathnode(tr, "MULTIPLY", sss_mask, 2.5)))
-    emit_col.inputs[1].default_value = (haze_val * 0.80, haze_val * 0.91, haze_val * 0.98, 1)
-    emit_col.inputs[2].default_value = (0.045, 0.21, 0.25, 1)
-    tr.links.new(emit_col.outputs[0], p.inputs["Emission Color"])
-    tr.links.new(emit_total, p.inputs["Emission Strength"])
-
-    # Sleek liquid wet ocean swells
-    b1 = node(tr, "Bump", Height=detail_n, Strength=0.38, Distance=0.95)
-    b2 = node(tr, "Bump", Height=fine_n, Strength=0.34, Distance=0.25, Normal=b1.outputs[0])
-    b3 = node(tr, "Bump", Height=foam_mask, Strength=0.28, Distance=0.55, Normal=b2.outputs[0])
-    tr.links.new(b3.outputs[0], p.inputs["Normal"])
-
-    # -------------------- 3D BOILING SURGE ROLLER & LAYERED SEA-MIST VEILS --------------------
-    # High-frequency shredded frothy whitewater (never looks like a lumpy grey clay ribbon!)
-    surge_roller = bpy.data.materials.new("SurgeRoller")
-    surge_roller.use_nodes = True
-    surge_roller.cycles.emission_sampling = "NONE"
-    tr = surge_roller.node_tree
+    tr = w.node_tree
     tr.nodes.clear()
-    sr_uv = node(tr, "TexCoord").outputs["UV"]
-    sr_uvy = node(tr, "SeparateXYZ", Vector=sr_uv).outputs["Y"]
-    sr_pos = vecmath(tr, "ADD", node(tr, "NewGeometry").outputs["Position"], (0.0, t * 26.0, -t * 9.0))
-    sr_n1 = node(tr, "TexNoise", Vector=sr_pos, Scale=0.14, Detail=9.0, Roughness=0.74).outputs[0]
-    sr_n2 = node(tr, "TexNoise", Vector=sr_pos, Scale=0.65, Detail=6.0, Roughness=0.68).outputs[0]
-    sr_edge_lo = node(tr, "MapRange", Value=sr_uvy, Min=0.0, Max=0.22).outputs[0]
-    sr_edge_hi = node(tr, "MapRange", Value=sr_uvy, Min=0.38, Max=1.0, **{"To Min": 1.0, "To Max": 0.0}).outputs[0]
-    sr_env = mathnode(tr, "MULTIPLY", sr_edge_lo, sr_edge_hi)
-    sr_shred = mathnode(tr, "MULTIPLY", sr_n1, sr_n2)
-    sr_alpha = node(
-        tr, "MapRange", Value=mathnode(tr, "MULTIPLY", sr_env, sr_shred),
-        Min=0.10, Max=0.34, **{"To Min": 0.0, "To Max": 0.85},
-    ).outputs[0]
-    sr_bsdf = node(tr, "BsdfPrincipled")
-    sr_tone = 0.78 - 0.24 * eclipse + 0.14 * breakout
-    sr_bsdf.inputs["Base Color"].default_value = (sr_tone * 0.90, sr_tone * 0.96, sr_tone, 1)
-    sr_bsdf.inputs["Roughness"].default_value = 0.92
-    sr_bsdf.inputs["Emission Color"].default_value = (sr_tone * 0.84, sr_tone * 0.92, sr_tone * 0.98, 1)
-    sr_bsdf.inputs["Emission Strength"].default_value = 0.18 * (1.0 - 0.35 * eclipse)
-    sr_bump = node(tr, "Bump", Height=sr_n2, Strength=0.45, Distance=0.55)
-    tr.links.new(sr_bump.outputs[0], sr_bsdf.inputs["Normal"])
-    sr_mix = node(tr, "MixShader", Fac=sr_alpha)
-    tr.links.new(node(tr, "BsdfTransparent").outputs[0], sr_mix.inputs[1])
-    tr.links.new(sr_bsdf.outputs[0], sr_mix.inputs[2])
-    node(tr, "OutputMaterial", Surface=sr_mix.outputs[0])
+    if not in_tesseract:
+        horizon_dark = 1.0 - smooth(22.5, 23.58, t)
+        tex = node(tr, "TexEnvironment")
+        tex.image = image("stars")
+        bg = node(tr, "Background", Color=tex.outputs[0], Strength=1.20 * horizon_dark)
+        node(tr, "OutputWorld", Surface=bg.outputs[0])
+    else:
+        bg = node(tr, "Background", Color=(0.007, 0.004, 0.0015, 1.0), Strength=0.25)
+        vol = node(tr, "VolumeScatter")
+        vol.inputs["Color"].default_value = (1.0, 0.74, 0.38, 1.0)
+        vol.inputs["Density"].default_value = 0.0022 * smooth(24.3, 25.0, t)
+        vol.inputs["Anisotropy"].default_value = 0.76
+        out = node(tr, "OutputWorld", Surface=bg.outputs[0])
+        tr.links.new(vol.outputs[0], out.inputs["Volume"])
 
-    # Delicate coastal mist veil (fades out cleanly before high-altitude ascent so no dappled dots appear!)
-    mist_veil = bpy.data.materials.new("MistVeil")
-    mist_veil.use_nodes = True
-    mist_veil.cycles.emission_sampling = "NONE"
-    tr = mist_veil.node_tree
-    tr.nodes.clear()
-    mv_uv = node(tr, "TexCoord").outputs["UV"]
-    mv_y = node(tr, "SeparateXYZ", Vector=mv_uv).outputs["Y"]
-    mv_pos = vecmath(tr, "ADD", node(tr, "NewGeometry").outputs["Position"], (t * 14.0, t * 18.0, -t * 10.0))
-    mv_n = node(tr, "TexNoise", Vector=mv_pos, Scale=0.014, Detail=7.0, Roughness=0.66).outputs[0]
-    mv_lo = node(tr, "MapRange", Value=mv_y, Min=0.0, Max=0.25).outputs[0]
-    mv_hi = node(tr, "MapRange", Value=mv_y, Min=0.35, Max=1.0, **{"To Min": 1.0, "To Max": 0.0}).outputs[0]
-    mv_mask = mathnode(tr, "MULTIPLY", mathnode(tr, "MULTIPLY", mv_lo, mv_hi), mv_n)
-    mv_fade_t = 1.0 - smooth(26.5, 29.5, t)
-    mv_alpha = node(
-        tr, "MapRange", Value=mv_mask, Min=0.22, Max=0.76,
-        **{"To Min": 0.0, "To Max": 0.34 * mv_fade_t},
-    ).outputs[0]
-    mv_bsdf = node(tr, "BsdfPrincipled")
-    mv_tone = 0.64 - 0.28 * eclipse + 0.22 * breakout
-    mv_bsdf.inputs["Base Color"].default_value = (mv_tone * 0.90, mv_tone * 0.96, mv_tone, 1)
-    mv_bsdf.inputs["Roughness"].default_value = 0.96
-    mv_bsdf.inputs["Emission Color"].default_value = (mv_tone * 0.85, mv_tone * 0.92, mv_tone, 1)
-    mv_bsdf.inputs["Emission Strength"].default_value = 0.14 * (1.0 - 0.3 * eclipse)
-    mv_mix = node(tr, "MixShader", Fac=mv_alpha)
-    tr.links.new(node(tr, "BsdfTransparent").outputs[0], mv_mix.inputs[1])
-    tr.links.new(mv_bsdf.outputs[0], mv_mix.inputs[2])
-    node(tr, "OutputMaterial", Surface=mv_mix.outputs[0])
+    M = {}
 
-    # -------------------- VOLUMETRIC LIFTOFF STEAM / SPRAY CLOUD --------------------
-    blast_vol = bpy.data.materials.new("BlastVolume")
-    blast_vol.use_nodes = True
-    tr = blast_vol.node_tree
-    tr.nodes.clear()
-    bv_obj = node(tr, "TexCoord").outputs["Object"]
-    bv_r = vecmath(tr, "LENGTH", bv_obj, (0.0, 0.0, 0.0))
-    bv_fall = node(tr, "MapRange", Value=bv_r, Min=0.18, Max=0.95, **{"To Min": 1.0, "To Max": 0.0}).outputs[0]
-    bv_anim = vecmath(tr, "ADD", bv_obj, (0.0, 0.0, -t * 1.4))
-    bv_n = node(tr, "TexNoise", Vector=bv_anim, Scale=3.2, Detail=6.0, Roughness=0.65).outputs[0]
-    bv_turb = node(tr, "MapRange", Value=bv_n, Min=0.36, Max=0.76, **{"To Min": 0.0, "To Max": 1.0}).outputs[0]
-    bv_dens = mathnode(
-        tr, "MULTIPLY", mathnode(tr, "MULTIPLY", bv_fall, bv_turb),
-        0.62 * (1.0 - smooth(27.8, 29.8, t)),
-    )
-    vol = node(tr, "VolumePrincipled")
-    vol.inputs["Color"].default_value = (0.78, 0.88, 0.96, 1)
-    vol.inputs["Density"].default_value = 0.0
-    vol.inputs["Anisotropy"].default_value = 0.45
-    tr.links.new(bv_dens, vol.inputs["Density"])
-    node(tr, "OutputMaterial", Volume=vol.outputs[0])
+    if not in_tesseract:
+        # -------------------- BLACK HOLE CORE & SOFT GOLDEN PHOTON CORONA --------------------
+        eh = bpy.data.materials.new("EventHorizon")
+        eh.use_nodes = True
+        etr = eh.node_tree
+        etr.nodes.clear()
+        blk = node(etr, "BsdfDiffuse", Color=(0.0, 0.0, 0.0, 1.0), Roughness=1.0)
+        node(etr, "OutputMaterial", Surface=blk.outputs[0])
+        M["event_horizon"] = eh
 
-    # -------------------- FEATHERED SOLID-CORE MACH-DIAMOND ION PLUME --------------------
-    # Uses Backfacing mask so only front surface renders (eliminates hollow double-ring outline!)
-    plume = bpy.data.materials.new("IonPlume")
-    plume.use_nodes = True
-    tr = plume.node_tree
-    tr.nodes.clear()
-    geom = node(tr, "NewGeometry")
-    backface = geom.outputs["Backfacing"]
-    lw = node(tr, "LayerWeight", Blend=0.55).outputs["Facing"]
-    core_pow = mathnode(tr, "POWER", lw, 1.85)
-    p_obj = node(tr, "TexCoord").outputs["Object"]
-    p_z = node(tr, "SeparateXYZ", Vector=p_obj).outputs["Z"]
-    tail_fade = node(tr, "MapRange", Value=p_z, Min=0.0, Max=13.5, **{"To Min": 1.0, "To Max": 0.0}).outputs[0]
-    diamond = mathnode(tr, "SINE", mathnode(tr, "ADD", mathnode(tr, "MULTIPLY", p_z, 3.0), -t * 50.0), 0.0)
-    diamond_m = node(tr, "MapRange", Value=diamond, Min=-1.0, Max=1.0, **{"To Min": 0.65, "To Max": 1.30}).outputs[0]
-    front_only = mathnode(tr, "SUBTRACT", 1.0, backface)
-    p_alpha = mathnode(tr, "MULTIPLY", mathnode(tr, "MULTIPLY", core_pow, tail_fade), front_only)
-    em_col = node(tr, "MixRGB", Fac=core_pow)
-    em_col.inputs[1].default_value = (0.08, 0.44, 1.0, 1)
-    em_col.inputs[2].default_value = (0.90, 0.97, 1.0, 1)
-    em = node(tr, "Emission")
-    tr.links.new(em_col.outputs[0], em.inputs["Color"])
-    tr.links.new(mathnode(tr, "MULTIPLY", diamond_m, 62.0 if t >= 26.4 else 1.5), em.inputs["Strength"])
-    p_mix = node(tr, "MixShader", Fac=p_alpha)
-    tr.links.new(node(tr, "BsdfTransparent").outputs[0], p_mix.inputs[1])
-    tr.links.new(em.outputs[0], p_mix.inputs[2])
-    node(tr, "OutputMaterial", Surface=p_mix.outputs[0])
-
-    # -------------------- HARD-SURFACE SPACECRAFT, THERMAL TILES, DATA CORE, SUIT --------------------
-    # Weathered dark ceramic heat-shield belly tiles (replaces bright white paper-plane boxes!)
-    heatshield = mat("Heatshield", (0.042, 0.048, 0.055), 0.52, 0.18, 0, 0.004)
-    tr = heatshield.node_tree
-    hp = tr.nodes["Principled BSDF"]
-    hpos = node(tr, "TexCoord").outputs["Object"]
-    hgrain = node(tr, "TexNoise", Vector=hpos, Scale=18.0, Detail=6.0).outputs[0]
-    tr.links.new(
-        node(tr, "MapRange", Value=hgrain, Min=0.25, Max=0.75, **{"To Min": 0.34, "To Max": 0.68}).outputs[0],
-        hp.inputs["Roughness"],
-    )
-
-    # Weathered off-white titanium orbital hull
-    hull = mat("Zirconia", (0.52, 0.55, 0.58), 0.34, 0.32, 0, 0.0025, coat=0.25)
-    tr = hull.node_tree
-    up = tr.nodes["Principled BSDF"]
-    upos = node(tr, "TexCoord").outputs["Object"]
-    ugrime = node(tr, "TexNoise", Vector=upos, Scale=4.5, Detail=6.0, Roughness=0.65).outputs[0]
-    ucol = node(tr, "MixRGB", Fac=node(tr, "MapRange", Value=ugrime, Min=0.35, Max=0.75, **{"To Min": 0.0, "To Max": 0.38}).outputs[0])
-    ucol.inputs[1].default_value = (0.58, 0.61, 0.64, 1)
-    ucol.inputs[2].default_value = (0.24, 0.27, 0.30, 1)
-    tr.links.new(ucol.outputs[0], up.inputs["Base Color"])
-
-    case = mat("Recorder enamel", (0.86, 0.102, 0.004), 0.26, 0.4)
-    cloth = mat("Woven pressure liner", (0.56, 0.59, 0.58), 0.68)
-    for m, freq, dist_b in [(case, 115, 0.0007), (cloth, 540, 0.00038)]:
-        tr = m.node_tree
-        bp = tr.nodes["Principled BSDF"]
-        pos = node(tr, "TexCoord").outputs["Object"]
-        grain = node(tr, "TexNoise", Vector=pos, Scale=freq, Detail=4.0).outputs[0]
-        tr.links.new(
-            node(tr, "Bump", Height=grain, Strength=0.33, Distance=dist_b).outputs[0],
-            bp.inputs["Normal"],
+        # Soft exponential golden Photon Corona (on behind-shadow annulus UV.Y: 0 at R_EH -> 1 at outer fade!)
+        pr = bpy.data.materials.new("PhotonRing")
+        pr.use_nodes = True
+        pr.cycles.emission_sampling = "NONE"
+        ptr = pr.node_tree
+        ptr.nodes.clear()
+        p_v = node(ptr, "SeparateXYZ", Vector=node(ptr, "TexCoord").outputs["UV"]).outputs["Y"]
+        p_fade = mathnode(ptr, "POWER", mathnode(ptr, "MAXIMUM", 0.0, mathnode(ptr, "SUBTRACT", 1.0, p_v)), 3.2)
+        blueshift = smooth(22.2, 23.8, t)
+        pr_col = (
+            1.0 - 0.35 * blueshift,
+            0.76 + 0.20 * blueshift,
+            0.34 + 0.66 * blueshift,
+            1.0,
         )
-        if m == case:
-            wet = node(tr, "TexNoise", Vector=pos, Scale=23.0, Detail=6.0).outputs[0]
-            tr.links.new(
-                node(tr, "MapRange", Value=wet, Min=0.29, Max=0.69, **{"To Min": 0.09, "To Max": 0.43}).outputs[0],
-                bp.inputs["Roughness"],
-            )
-            bp.inputs["Coat Weight"].default_value = 0.55
-            bp.inputs["Coat Roughness"].default_value = 0.11
-            xyz = node(tr, "SeparateXYZ", Vector=pos)
-            edge = [
-                node(tr, "MapRange", Value=mathnode(tr, "ABSOLUTE", xyz.outputs[i], 0), Min=h - 0.048, Max=h - 0.002).outputs[0]
-                for i, h in enumerate((0.555, 0.34, 0.335))
-            ]
-            mask = mathnode(tr, "ADD", edge[0], mathnode(tr, "ADD", edge[1], edge[2]))
-            wear = node(
-                tr, "MixRGB",
-                Fac=node(tr, "MapRange", Value=mathnode(tr, "ADD", mask, grain), Min=1.76, Max=1.96).outputs[0],
-            )
-            wear.inputs[1].default_value = (0.86, 0.102, 0.004, 1)
-            wear.inputs[2].default_value = (0.37, 0.41, 0.43, 1)
-            tr.links.new(wear.outputs[0], bp.inputs["Base Color"])
+        pr_em = node(ptr, "Emission", Color=pr_col, Strength=14.0 * (1.0 + 1.5 * blueshift))
+        pr_mix = node(ptr, "MixShader", Fac=mathnode(ptr, "MULTIPLY", p_fade, 0.88))
+        ptr.links.new(node(ptr, "BsdfTransparent").outputs[0], pr_mix.inputs[1])
+        ptr.links.new(pr_em.outputs[0], pr_mix.inputs[2])
+        node(ptr, "OutputMaterial", Surface=pr_mix.outputs[0])
+        M["photon_ring"] = pr
 
-    # Pulsing amber/red industrial warning strobe inside cargo bay during crisis!
-    strobe = 2.0 + 18.0 * (max(0.0, math.sin(t * 9.5)) ** 4)
-    return dict(
-        water=water,
-        wave=wave,
-        surge_roller=surge_roller,
-        mist_veil=mist_veil,
-        blast_vol=blast_vol,
-        plume=plume,
-        heatshield=heatshield,
-        cloth=cloth,
-        case=case,
-        white=hull,
-        black=mat("Carbon", (0.015, 0.019, 0.025), 0.34, 0.46, 0, 0.0025),
-        steel=mat("Nickel", (0.14, 0.17, 0.19), 0.26, 0.85, 0, 0.004),
-        glass=mat("Quartz", (0.010, 0.032, 0.048), 0.075, 0.82, coat=0.6),
-        orange=mat("Rescue", (0.90, 0.13, 0.008), 0.32, 0.20),
-        red=mat("Beacon", (1.0, 0.01, 0.002), 0.16, 0, 15 + 130 * max(0, math.cos(t * 6)) ** 4),
-        lamp=mat("BayAmber", (1.0, 0.42, 0.09), 0.25, 0, 6.5),
-        strobe=mat("HazardStrobe", (1.0, 0.14, 0.02), 0.2, 0, strobe),
-        ice=mat("RunningLights", (0.45, 0.82, 1.0), 0.2, 0, 8),
-        plasma=mat("IonCore", (0.45, 0.84, 1.0), 0.15, 0, 95 if t >= 26.4 else 2.0),
-    )
+        # Luminous calibrated solar-plasma accretion disk + seamless 360-deg Einstein lensing halo!
+        M["disk_main"] = _build_accretion_material("AccretionMain", t, gain=11.5, doppler_strength=0.68, is_halo=False)
+        M["disk_layer"] = _build_accretion_material("AccretionLayer", t + 1.7, gain=4.4, doppler_strength=0.62, is_halo=False)
+        M["disk_halo"] = _build_accretion_material("EinsteinHalo", t + 0.5, gain=8.2, doppler_strength=0.65, is_halo=True)
+
+        # Collapsing vacuum Einstein Ring seamless relativistic plasma halo (1 - Facing = bright core, feathered outer edge!)
+        cr_m = bpy.data.materials.new("CollapseHalo")
+        cr_m.use_nodes = True
+        cr_m.cycles.emission_sampling = "NONE"
+        ctr = cr_m.node_tree
+        ctr.nodes.clear()
+        cp = node(ctr, "TexCoord").outputs["Object"]
+        cn = node(ctr, "TexNoise", Vector=vecmath(ctr, "ADD", cp, (t * 8.0, -t * 6.0, 0.0)), Scale=0.16, Detail=6.0).outputs[0]
+        cf = node(ctr, "MapRange", Value=cn, Min=0.22, Max=0.78, **{"To Min": 0.45, "To Max": 1.0}).outputs[0]
+        clw = node(ctr, "LayerWeight", Blend=0.45).outputs["Facing"]
+        c_core = mathnode(ctr, "MAXIMUM", 0.0, mathnode(ctr, "SUBTRACT", 1.0, clw))
+        c_alpha = mathnode(ctr, "MULTIPLY", mathnode(ctr, "POWER", c_core, 2.2), cf)
+        cem = node(ctr, "Emission", Color=(0.72, 0.88, 1.0, 1.0), Strength=mathnode(ctr, "MULTIPLY", cf, 12.0))
+        cmix = node(ctr, "MixShader", Fac=c_alpha)
+        ctr.links.new(node(ctr, "BsdfTransparent").outputs[0], cmix.inputs[1])
+        ctr.links.new(cem.outputs[0], cmix.inputs[2])
+        node(ctr, "OutputMaterial", Surface=cmix.outputs[0])
+        M["collapse_halo"] = cr_m
+
+        # Translucent sapphire-blue ion exhaust & cold-gas RCS plume (1 - Facing = blazing core, soft plasma edges!)
+        rcs_m = bpy.data.materials.new("RCSPlume")
+        rcs_m.use_nodes = True
+        rcs_m.cycles.emission_sampling = "NONE"
+        rtr = rcs_m.node_tree
+        rtr.nodes.clear()
+        rlw = node(rtr, "LayerWeight", Blend=0.48).outputs["Facing"]
+        r_core = mathnode(rtr, "MAXIMUM", 0.0, mathnode(rtr, "SUBTRACT", 1.0, rlw))
+        r_fac = mathnode(rtr, "POWER", r_core, 1.9)
+        r_col = node(rtr, "MixRGB", Fac=r_fac)
+        r_col.inputs[1].default_value = (0.12, 0.45, 1.0, 1.0)
+        r_col.inputs[2].default_value = (0.85, 0.95, 1.0, 1.0)
+        r_em = node(rtr, "Emission", Color=r_col.outputs[0], Strength=mathnode(rtr, "MULTIPLY", r_fac, 16.0))
+        r_mix = node(rtr, "MixShader", Fac=r_fac)
+        rtr.links.new(node(rtr, "BsdfTransparent").outputs[0], r_mix.inputs[1])
+        rtr.links.new(r_em.outputs[0], r_mix.inputs[2])
+        node(rtr, "OutputMaterial", Surface=r_mix.outputs[0])
+        M["rcs"] = rcs_m
+
+        # Crisp core blue-white emitter for vacuum ring core
+        M["ring_core"] = pbr("RingCore", (0.82, 0.93, 1.0), rough=0.1, metal=0.0, emit=22.0)
+
+        # -------------------- HARD-SURFACE AEROSPACE MATERIALS --------------------
+        M["hull"] = pbr("HullWhite", (0.50, 0.52, 0.56), rough=0.34, metal=0.24, bump=0.0025, coat=0.18)
+        M["heatshield"] = pbr("Heatshield", (0.022, 0.025, 0.030), rough=0.48, metal=0.26, bump=0.003)
+        M["titanium"] = pbr("Titanium", (0.072, 0.082, 0.096), rough=0.26, metal=0.88, bump=0.0025)
+        M["gold_foil"] = pbr("GoldKapton", (0.90, 0.62, 0.14), rough=0.22, metal=0.96, bump=0.015)
+        M["carbon"] = pbr("Carbon", (0.009, 0.011, 0.014), rough=0.40, metal=0.36, bump=0.0025)
+        M["solar"] = pbr("SolarArray", (0.018, 0.045, 0.14), rough=0.14, metal=0.65, coat=0.7)
+        M["glass"] = pbr("CanopyGlass", (0.008, 0.020, 0.035), rough=0.05, metal=0.88, coat=0.85)
+        M["porthole"] = pbr("Porthole", (1.0, 0.76, 0.42), rough=0.15, metal=0.0, emit=10.0)
+        heat_lvl = smooth(15.5, 22.0, t)
+        M["hot_nose"] = pbr(
+            "HotNose",
+            (0.05 + 0.90 * heat_lvl, 0.03 + 0.24 * heat_lvl, 0.02 + 0.04 * heat_lvl),
+            rough=0.38,
+            metal=0.25,
+            emit=20.0 * heat_lvl,
+            emit_col=(1.0, 0.34, 0.04),
+        )
+        M["spark"] = pbr("Spark", (1.0, 0.46, 0.09), rough=0.1, metal=0.0, emit=28.0)
+        strobe = 1.2 + 16.0 * (max(0.0, math.sin(t * 11.5)) ** 4)
+        M["alarm_red"] = pbr("AlarmRed", (1.0, 0.03, 0.01), rough=0.2, metal=0.0, emit=strobe)
+        M["hud_cyan"] = pbr("HudCyan", (0.14, 0.76, 1.0), rough=0.15, metal=0.0, emit=3.8)
+        M["hud_amber"] = pbr("HudAmber", (1.0, 0.50, 0.08), rough=0.15, metal=0.0, emit=4.8)
+    else:
+        # -------------------- ACT III: 5D GOLDEN TESSERACT CATHEDRAL --------------------
+        M["tess_dark"] = pbr("TessObsidian", (0.014, 0.012, 0.010), rough=0.24, metal=0.84, bump=0.003, coat=0.45)
+        M["tess_gold"] = pbr("TessGold", (0.72, 0.50, 0.18), rough=0.26, metal=0.94, bump=0.002)
+
+        tl_m = bpy.data.materials.new("TimelineStrand")
+        tl_m.use_nodes = True
+        tl_m.cycles.emission_sampling = "NONE"
+        ttr = tl_m.node_tree
+        ttr.nodes.clear()
+        tp = node(ttr, "NewGeometry").outputs["Position"]
+        ty = node(ttr, "SeparateXYZ", Vector=tp).outputs["Y"]
+        tz = node(ttr, "SeparateXYZ", Vector=tp).outputs["Z"]
+        pulse = mathnode(
+            ttr, "SINE",
+            mathnode(ttr, "ADD", mathnode(ttr, "MULTIPLY", ty, 0.14), mathnode(ttr, "ADD", mathnode(ttr, "MULTIPLY", tz, 0.09), -t * 3.8)),
+        )
+        p_fac = node(ttr, "MapRange", Value=pulse, Min=-1.0, Max=1.0, **{"To Min": 0.16, "To Max": 1.0}).outputs[0]
+        t_col = node(ttr, "MixRGB", Fac=p_fac)
+        t_col.inputs[1].default_value = (0.85, 0.30, 0.03, 1.0)
+        t_col.inputs[2].default_value = (1.0, 0.86, 0.54, 1.0)
+        t_em = node(ttr, "Emission", Color=t_col.outputs[0], Strength=mathnode(ttr, "MULTIPLY", p_fac, 12.5))
+        t_mix = node(ttr, "MixShader", Fac=mathnode(ttr, "ADD", 0.30, mathnode(ttr, "MULTIPLY", p_fac, 0.58)))
+        ttr.links.new(node(ttr, "BsdfTransparent").outputs[0], t_mix.inputs[1])
+        ttr.links.new(t_em.outputs[0], t_mix.inputs[2])
+        node(ttr, "OutputMaterial", Surface=t_mix.outputs[0])
+        M["tess_strand"] = tl_m
+
+        cu_m = bpy.data.materials.new("TimelineCurtain")
+        cu_m.use_nodes = True
+        cu_m.cycles.emission_sampling = "NONE"
+        qtr = cu_m.node_tree
+        qtr.nodes.clear()
+        qp = node(qtr, "NewGeometry").outputs["Position"]
+        qy = node(qtr, "SeparateXYZ", Vector=qp).outputs["Y"]
+        qz = node(qtr, "SeparateXYZ", Vector=qp).outputs["Z"]
+        bands = mathnode(qtr, "SINE", mathnode(qtr, "ADD", mathnode(qtr, "MULTIPLY", qz, 2.4), mathnode(qtr, "MULTIPLY", qy, 0.08)))
+        b_fac = node(qtr, "MapRange", Value=bands, Min=-0.2, Max=1.0, **{"To Min": 0.0, "To Max": 0.18}).outputs[0]
+        q_em = node(qtr, "Emission", Color=(1.0, 0.66, 0.22, 1.0), Strength=2.8)
+        q_mix = node(qtr, "MixShader", Fac=b_fac)
+        qtr.links.new(node(qtr, "BsdfTransparent").outputs[0], q_mix.inputs[1])
+        qtr.links.new(q_em.outputs[0], q_mix.inputs[2])
+        node(qtr, "OutputMaterial", Surface=q_mix.outputs[0])
+        M["tess_curtain"] = cu_m
+
+        # Ultra-delicate translucent crystalline sapphire harmonic filaments (zero opaque matte ribbons!)
+        cy_m = bpy.data.materials.new("TessCyan")
+        cy_m.use_nodes = True
+        cy_m.cycles.emission_sampling = "NONE"
+        ytr = cy_m.node_tree
+        ytr.nodes.clear()
+        y_em = node(ytr, "Emission", Color=(0.68, 0.88, 1.0, 1.0), Strength=12.0)
+        y_mix = node(ytr, "MixShader", Fac=0.52)
+        ytr.links.new(node(ytr, "BsdfTransparent").outputs[0], y_mix.inputs[1])
+        ytr.links.new(y_em.outputs[0], y_mix.inputs[2])
+        node(ytr, "OutputMaterial", Surface=y_mix.outputs[0])
+        M["tess_cyan"] = cy_m
+
+        M["singularity"] = pbr("SingularityCore", (1.0, 0.80, 0.40), rough=0.1, metal=0.0, emit=22.0)
+        M["dust"] = pbr("GoldenDust", (1.0, 0.78, 0.36), rough=0.2, metal=0.0, emit=12.0)
+
+    return M

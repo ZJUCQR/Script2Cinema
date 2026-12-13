@@ -57,7 +57,7 @@ def main():
     parser.add_argument(
         "--save-blend",
         action="store_true",
-        help="Save packed hero snapshot .blend when rendering frame 804.",
+        help="Save packed hero snapshot .blend when rendering frame 560.",
     )
     parser.add_argument("frames", nargs="+", type=int)
     args = parser.parse_args(argv)
@@ -76,7 +76,7 @@ def main():
             break
         t0 = time.time()
         setup_frame(scene, frame)
-        if args.save_blend and frame == 804:
+        if args.save_blend and frame == 560:
             BLEND_FILE.parent.mkdir(parents=True, exist_ok=True)
             bpy.ops.file.pack_all()
             bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_FILE))

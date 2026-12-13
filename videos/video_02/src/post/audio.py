@@ -1,4 +1,4 @@
-"""Deterministic stereo audio synthesis for Video 02 (48 kHz, zero external samples)."""
+"""Deterministic 48 kHz stereo cinema soundtrack for Event Horizon (zero external samples)."""
 
 from pathlib import Path
 import sys
@@ -10,156 +10,145 @@ if str(FILM_DIR) not in sys.path:
     sys.path.insert(0, str(FILM_DIR))
 
 from src.config import AUDIO_FILE, OUTPUT_DIR, ensure_dirs
-from src.core.timeline import PULSE
 
 RATE = 48000
-TAU = 2 * np.pi
+TAU = 2.0 * np.pi
 
 
 def score(rate=RATE):
     t = np.arange(36 * rate) / rate
-    rng = np.random.default_rng(19)
+    rng = np.random.default_rng(2049)
     mix = np.zeros((t.size, 2))
 
-    def add(signal, pan=0):
-        mix[:, 0] += signal * np.sqrt(1 - pan)
-        mix[:, 1] += signal * np.sqrt(1 + pan)
+    def add(signal, pan=0.0):
+        mix[:, 0] += signal * np.sqrt(1.0 - pan)
+        mix[:, 1] += signal * np.sqrt(1.0 + pan)
 
     def env(*keys):
         return np.interp(t, *zip(*keys))
 
     def band(lo, hi):
-        freq = np.fft.rfftfreq(t.size, 1 / rate)
+        freq = np.fft.rfftfreq(t.size, 1.0 / rate)
         mask = (freq >= lo) & (freq < hi)
-        spectrum = np.zeros(freq.size, complex)
-        spectrum[mask] = rng.normal(size=mask.sum()) + 1j * rng.normal(size=mask.sum())
-        a = np.fft.irfft(spectrum)
-        return a / a.std()
+        spec = np.zeros(freq.size, complex)
+        spec[mask] = rng.normal(size=mask.sum()) + 1j * rng.normal(size=mask.sum())
+        a = np.fft.irfft(spec)
+        return a / max(1e-9, a.std())
 
-    def note(start, length, freq, level, decay, pan=0, attack=0.002):
+    def tone(start, length, freq, level, decay, pan=0.0, attack=0.004, bend=0.0):
         i = round(start * rate)
         j = min(len(t), i + round(length * rate))
+        if j <= i:
+            return
         x = np.arange(j - i) / rate
+        ph = TAU * (freq * x + 0.5 * bend * x * x)
         v = (
             level
-            * np.sin(TAU * freq * x)
+            * np.sin(ph)
             * np.exp(-decay * x)
-            * np.minimum(1, x / attack)
-            * np.minimum(1, (length - x) * 24)
+            * np.minimum(1.0, x / attack)
+            * np.minimum(1.0, (length - x) * 20.0)
         )
-        mix[i:j] += v[:, None] * np.sqrt([1 - pan, 1 + pan])
+        mix[i:j] += v[:, None] * np.sqrt([1.0 - pan, 1.0 + pan])
 
-    # Body conduction, two valve transients per integrated cardiac cycle.
-    bpm = env(*PULSE)
-    phase = (np.cumsum(bpm) - bpm) / (60 * rate)
-    stress = (bpm - 84) / 94
-    for delay, level, hz in [(0, 0.49, 50), (0.275, 0.29, 69)]:
-        x = ((phase - delay) % 1) * 60 / bpm
-        add(
-            level
-            * (0.7 + 0.5 * stress)
-            * np.sin(TAU * (hz * x + 0.68 * (1 - np.exp(-56 * x))))
-            * np.exp(-23 * x)
-            * np.minimum(1, x * 400)
-        )
-    breath = phase / 4
-    inhale = np.maximum(0, np.sin(TAU * breath)) ** 1.6
-    exhale = np.maximum(0, -np.sin(TAU * breath)) ** 1.2
-    add((0.55 + stress) * (0.066 * band(350, 1110) * inhale + 0.09 * band(152, 565) * exhale), -0.11)
+    # -------------------- ACT I (0..11s): DEEP COSMIC SUB-DRONE & RCS DETACHMENT --------------------
+    cosmic = env((0, 0.0), (1.2, 0.52), (5.5, 0.65), (11.0, 0.85), (23.5, 1.35), (23.6, 0.0))
+    add(cosmic * (0.28 * np.sin(TAU * 36.71 * t + 0.4 * np.sin(0.6 * t)) + 0.14 * np.sin(TAU * 73.42 * t)))
+    add(cosmic * 0.16 * band(28, 72))
+
+    # Shimmering celestial high harmonic shimmer during Act I orbital flyby
+    shimmer = env((0, 0.0), (1.8, 0.24), (5.5, 0.30), (10.5, 0.12), (11.2, 0.0))
+    for i, hz in enumerate((293.66, 440.0, 587.33, 880.0)):
+        add(shimmer * (0.06 / (1 + 0.3 * i)) * np.sin(TAU * hz * t + 0.2 * np.sin(t * (0.7 + i))), (-1) ** i * 0.55)
+
+    # Crisp cold-gas RCS maneuvering bursts & mechanical latch clunk at detachment (5.5..8.4s)
+    for f0 in (62, 138, 390, 920):
+        tone(5.52, 0.65, f0, 0.24, 5.5 + f0 * 0.015)
+    for burst in (5.65, 6.45, 7.35, 8.10):
+        b_env = env((burst - 0.02, 0), (burst, 0.24), (burst + 0.35, 0.16), (burst + 0.55, 0))
+        add(b_env * band(1400, 7200), 0.45 * np.sin(burst * 3.0))
+
+    # -------------------- ACT II (11..23.6s): TIDAL CRISIS, KLAXON, DEBRIS & SHEPARD SIREN --------------------
+    # Roaring plasma turbulence & hull vibration escalating toward Event Horizon
+    plasma_roar = env((10.8, 0.0), (11.5, 0.32), (15.5, 0.72), (17.5, 1.05), (21.5, 1.32), (23.55, 1.65), (23.6, 0.0))
+    add(plasma_roar * (0.28 * band(32, 110) + 0.16 * np.sin(TAU * 48.0 * t + 2.4 * np.sin(14.0 * t))))
     for side in (-1, 1):
-        add(0.017 * band(1000, 2050) * (inhale + exhale), side * 0.66)
+        add(plasma_roar * (0.14 * band(140, 780) + 0.065 * band(950, 4200)), side * 0.76)
 
-    tide = env((0, 0.08), (5, 0.23), (11, 0.48), (13.6, 0.86), (16, 0.58), (23, 1.13), (26, 1.53))
-    add(tide * (0.21 * band(28, 70) + 0.082 * np.sin(TAU * 32.7 * t + 0.82 * np.sin(t))))
-    for side in (-1, 1):
-        add(tide * (0.067 * band(90, 370) + 0.027 * band(470, 2200)), side * 0.79)
+    # Metallic structural hull stress groans & sharp rivets popping inside cockpit
+    for stamp, hz, pan in [
+        (11.6, 118, -0.45),
+        (13.1, 94, 0.52),
+        (14.7, 132, -0.60),
+        (16.1, 86, 0.38),
+        (21.8, 104, -0.50),
+        (22.7, 82, 0.55),
+    ]:
+        tone(stamp, 1.15, hz, 0.28, 3.2, pan=pan, attack=0.04, bend=-18.0)
+        tone(stamp + 0.06, 0.45, hz * 3.1, 0.10, 9.0, pan=-pan, attack=0.008)
 
-    # Plant at the trough of each 14 or 18 rad/s camera stride.
-    for start, end, speed in [(0, 10, 14), (10, 11.78, 18), (14.78, 23.65, 18)]:
-        x = ((t * speed - 1.5 * np.pi) % TAU) / speed
-        pan = 0.47 * np.cos((t - x) * speed / 2 - 0.75 * np.pi)
-        gain = env((0, 0.3), (2, 0.72), (10, 0.87), (15, 1), (23, 1.48)) * (
-            (t >= start) & (t < end)
-        )
-        splash = 0.155 * band(680, 5200) * np.exp(-19 * x) + 0.117 * band(127, 615) * np.exp(
-            -11 * x
-        )
-        add(splash * np.minimum(1, x * 150) * gain, pan)
+    # Urgent dual-tone cockpit master caution klaxon (speeds up as tidal shear climbs!)
+    klaxon_times = [11.8, 12.7, 13.6, 14.4, 15.1, 15.75, 16.35, 16.9, 21.6, 22.05, 22.45, 22.8, 23.1, 23.35]
+    for kt in klaxon_times:
+        tone(kt, 0.16, 880.0, 0.15, 4.0, pan=-0.18, attack=0.003)
+        tone(kt + 0.14, 0.16, 1174.66, 0.13, 4.5, pan=0.18, attack=0.003)
 
-    for start, freq in [(12.05, 1130), (12.19, 1695), (12.46, 2260)]:
-        note(start, 1.1, freq, 0.23, 6, -0.21)
-        note(start, 0.42, 2.65 * freq, 0.084, 15, 0.2)
-    add(band(220, 890) * env((23.86, 0), (24.02, 0.11), (24.46, 0.17), (24.54, 0)))
-    for f in (42, 78, 144, 386, 781):
-        note(24.54, 1.23, f, 0.37, 4 + f * 0.032)
-    add(0.48 * band(100, 2400) * env((24.52, 0), (24.54, 1), (24.59, 0.09), (24.85, 0)))
+    # Stereo-panning hypersonic debris whooshes whipping past windshield!
+    whoosh_noise = band(180, 3400)
+    for wt, side_dir in [(12.3, 1), (13.85, -1), (15.15, 1), (16.45, -1), (18.9, 1), (20.4, -1), (22.3, 1)]:
+        dt_w = t - wt
+        w_env = np.exp(-((dt_w / 0.19) ** 2)) * 0.42
+        pan_w = np.clip(side_dir * dt_w * 3.8, -0.92, 0.92)
+        mix[:, 0] += whoosh_noise * w_env * np.sqrt(1.0 - pan_w)
+        mix[:, 1] += whoosh_noise * w_env * np.sqrt(1.0 + pan_w)
 
-    mix *= env((25.94, 1), (26, 0))[:, None]
+    # Relativistic Shepard gravitational pitch-riser climbing into horizon breach (15.0..23.58s)
+    riser_env = env((14.8, 0.0), (16.5, 0.22), (21.5, 0.55), (23.54, 0.92), (23.60, 0.0))
+    u_r = np.clip((t - 14.8) / 8.8, 0.0, 1.0)
+    for octave in range(-2, 5):
+        hz = 73.42 * (2.0 ** (octave + u_r * 2.2))
+        bell = np.exp(-0.55 * (np.log2(hz / 420.0) ** 2))
+        add(0.11 * riser_env * bell * np.sin(TAU * hz * t * 0.35), 0.35 * np.sin(octave + t))
 
-    # Flue ranks and brighter brass partials swell through the ascent.
-    lift = env(
-        (26.4, 0),
-        (26.43, 1.46),
-        (26.68, 1),
-        (29, 0.87),
-        (31.96, 0.69),
-        (32.88, 0.12),
-        (33.52, 0),
-    )
-    add(lift * (0.41 * band(29, 98) + 0.28 * np.sin(TAU * 44 * t + 3 * np.sin(13 * t))))
-    for side in (-1, 1):
-        add(
-            lift
-            * (
-                0.19 * band(108, 614)
-                + 0.092 * band(720, 4600)
-                + 0.028 * band(4600, 9100)
-            ),
-            side * 0.81,
-        )
+    # -------------------- EXACT 0.70s VACUUM SILENCE AT EVENT HORIZON CROSSING (23.60..24.30s) --------------------
+    mix *= env((23.56, 1.0), (23.60, 0.0))[:, None]
+
+    # -------------------- ACT III (24.30..36.0s): SUB-DROP, CATHEDRAL PIPE ORGAN & COSMIC CHORD --------------------
+    # Massive deep gravitational sub-drop bloom at 24.30s!
+    tone(24.30, 3.2, 62.0, 0.62, 1.15, attack=0.005, bend=-11.5)
+    add(env((24.29, 0.0), (24.32, 0.52), (24.9, 0.18), (26.2, 0.0)) * band(28, 180))
+
+    # Glorious Hans-Zimmer-style cathedral pipe organ swelling in D-major / D5 cosmic harmony!
     organ = env(
-        (0, 0),
-        (5, 0.06),
-        (13, 0.21),
-        (19, 0.16),
-        (25.98, 0.35),
-        (26, 0),
-        (26.4, 0),
-        (26.7, 0.76),
-        (31.92, 1.18),
-        (33.4, 0.48),
-        (35, 0.102),
-        (36, 0),
+        (24.30, 0.0),
+        (24.55, 0.68),
+        (27.5, 0.92),
+        (31.2, 1.22),
+        (33.6, 0.78),
+        (35.2, 0.22),
+        (36.0, 0.0),
     )
-    brass = env((26.4, 0), (27.6, 0.43), (29.7, 0.31), (32.25, 1), (33.5, 0))
-    for i, f in enumerate((36.708, 73.416, 110, 146.832, 220, 329.628, 349.228, 523.25)):
-        side = (-1) ** i * 0.54
-        amp = 0.34 / (1 + i * 0.26)
-        phi = TAU * f * t + 0.022 * np.sin(TAU * 4.4 * t + i)
-        rank = (
-            np.sin(phi)
-            + 0.32 * np.sin(phi * 2)
-            + 0.15 * np.sin(phi * 3)
-            + 0.083 * np.sin(phi * 4)
-        )
-        add(amp * organ * rank, side)
-        add(0.51 * amp * organ * np.sin(phi * 1.002 + i), -side)
-        if i in (2, 3, 4, 6):
-            add(
-                0.165 * brass * sum(np.sin(k * phi + 0.07 * k * np.sin(31 * t)) / k for k in range(1, 10)),
-                side,
-            )
+    # D1, D2, A2, D3, F#3, A3, D4, E4 (radiant open Dadd9 cathedral voicing)
+    ranks = (36.708, 73.416, 110.0, 146.832, 185.0, 220.0, 293.665, 329.628)
+    for i, f in enumerate(ranks):
+        side = ((-1) ** i) * 0.56
+        amp = 0.32 / (1.0 + i * 0.24)
+        phi = TAU * f * t + 0.018 * np.sin(TAU * 3.8 * t + i)
+        pipe = np.sin(phi) + 0.30 * np.sin(2 * phi) + 0.14 * np.sin(3 * phi) + 0.07 * np.sin(4 * phi)
+        add(amp * organ * pipe, side)
+        add(0.48 * amp * organ * np.sin(phi * 1.0018 + i), -side)
 
-    # Dry 1.25s escapement tick followed by asymmetric metallic reflections.
-    for stamp in np.arange(0, 36, 1.25):
-        for f, g, d in [(783, 0.34, 17), (1544, 0.49, 33), (3290, 0.24, 61), (4521, 0.13, 79)]:
-            note(stamp, 0.76, f, g, d, attack=0.00035)
-            for lag, pan in [(0.043, -0.64), (0.082, 0.7)]:
-                note(stamp + lag, 0.9, f * 0.998, g * 0.16, d * 0.48, pan)
-        if stamp == 35:
-            note(stamp, 1, 659.25, 0.16, 3)
+    # Shimmering crystalline timeline arpeggio pulsing across the 5D Tesseract!
+    arp_notes = (587.33, 659.25, 739.99, 880.0, 1174.66, 880.0, 739.99, 659.25)
+    for k, stamp in enumerate(np.arange(24.55, 34.4, 0.36)):
+        hz = arp_notes[k % len(arp_notes)]
+        pan = 0.65 * np.sin(k * 0.9)
+        tone(stamp, 1.35, hz, 0.105, 2.6, pan=pan, attack=0.008)
+        tone(stamp + 0.05, 1.10, hz * 2.0, 0.032, 4.2, pan=-pan, attack=0.012)
 
-    mix *= env((25.94, 1), (26, 0), (26.4, 0), (26.414, 1), (35.84, 1), (36, 0))[:, None]
+    # Final hard silence gate for exact 23.60..24.30s bit-zero vacuum + smooth outro fade
+    gate = env((23.56, 1.0), (23.60, 0.0), (24.30, 0.0), (24.312, 1.0), (35.80, 1.0), (36.0, 0.0))
+    mix *= gate[:, None]
     mix = np.tanh(mix * 0.84)
     return mix * (0.85 / np.abs(mix).max())
 
@@ -170,7 +159,7 @@ def write(path=AUDIO_FILE):
     path.parent.mkdir(parents=True, exist_ok=True)
     audio = score()
     pcm = np.rint(audio * 32767).astype("<i2")
-    assert np.isfinite(audio).all() and not pcm[26 * RATE : int(26.4 * RATE)].any()
+    assert np.isfinite(audio).all() and not pcm[int(23.6 * RATE) : int(24.3 * RATE)].any()
     with wave.open(str(path), "wb") as w:
         w.setparams((2, 2, RATE, len(pcm), "NONE", "not compressed"))
         w.writeframes(pcm.tobytes())

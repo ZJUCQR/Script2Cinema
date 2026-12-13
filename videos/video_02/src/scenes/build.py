@@ -2,23 +2,22 @@
 
 Usage:
     blender -b --python-exit-code 1 -P src/scenes/build.py
-    blender -b --python-exit-code 1 -P src/scenes/build.py -- --frame 808
+    blender -b --python-exit-code 1 -P src/scenes/build.py -- --frame 560
 """
 
 import argparse
 from pathlib import Path
 import sys
 import bpy
+from mathutils import Matrix, Vector
 
 FILM_DIR = Path(__file__).resolve().parents[2]
 if str(FILM_DIR) not in sys.path:
     sys.path.insert(0, str(FILM_DIR))
 
 from src.config import BLEND_FILE, BUILD_DIR, FPS, FRAME_COUNT, RESOLUTION, ensure_dirs
-from src.core import stage
-from src.core.timeline import pose, radians
-
-CUT_TIMES = (10, 23.2, 23.85, 24.85, 26.4)
+from src.core import world
+from src.core.timeline import CUT_TIMES, pose, radians
 
 
 def _try_gpu_backend(prefs, backend):
@@ -68,7 +67,7 @@ def configure_device(scene, backend="AUTO"):
 def configure_scene(backend="AUTO"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    sc.world = bpy.data.worlds.new("Miller")
+    sc.world = bpy.data.worlds.new("Gargantua")
     sc.render.engine = "CYCLES"
     active_backend = configure_device(sc, backend)
     sc.cycles.samples = 24
@@ -79,9 +78,9 @@ def configure_scene(backend="AUTO"):
     sc.cycles.max_bounces = 6
     sc.cycles.diffuse_bounces = 3
     sc.cycles.glossy_bounces = 4
-    sc.cycles.transparent_max_bounces = 12
+    sc.cycles.transparent_max_bounces = 24
     sc.cycles.volume_bounces = 1
-    sc.cycles.sample_clamp_indirect = 8.0
+    sc.cycles.sample_clamp_indirect = 10.0
     sc.render.use_motion_blur = True
     sc.frame_end = FRAME_COUNT
     sc.render.use_persistent_data = False
@@ -95,33 +94,40 @@ def configure_scene(backend="AUTO"):
     return sc, active_backend
 
 
+def _look_euler(cam_loc, target, roll_deg):
+    direction = (Vector(target) - Vector(cam_loc)).normalized()
+    quat = direction.to_track_quat("-Z", "Y")
+    mat = quat.to_matrix() @ Matrix.Rotation(radians(roll_deg), 3, "Z")
+    return mat.to_euler("XYZ")
+
+
 def setup_frame(sc, frame):
     t = (frame - 1) / FPS
     bpy.data.batch_remove(list(bpy.data.objects))
     bpy.data.orphans_purge(do_recursive=True)
-    camera = bpy.data.cameras.new("65 mm")
-    camera.clip_end = 90000
-    camera.clip_start = 0.035
-    cam = sc.camera = stage.obj("POV", camera)
-    sc.render.motion_blur_shutter = 0.16 if t >= 26.4 else 0.28
-    lens = 28
-    for dt in (-0.5, 0.5, 0):
+    camera = bpy.data.cameras.new("IMAX65")
+    camera.clip_end = 12000.0
+    camera.clip_start = 0.05
+    cam = sc.camera = world.obj("POV", camera)
+    sc.render.motion_blur_shutter = 0.22 if t < 24.3 else 0.30
+    lens = 24.0
+    for dt in (-0.5, 0.5, 0.0):
         sample = t + dt / FPS
         if any(min(t, sample) < cut <= max(t, sample) for cut in CUT_TIMES):
             sample = t
-        pos, yaw, pitch, roll, lens = pose(sample)
+        pos, target, roll_deg, lens = pose(sample)
         cam.location = pos
-        cam.rotation_euler = (radians(90 + pitch), radians(roll), -radians(yaw))
-        cam.rotation_mode = "YXZ"
+        cam.rotation_mode = "XYZ"
+        cam.rotation_euler = _look_euler(pos, target, roll_deg)
         cam.keyframe_insert("location", frame=frame + dt)
         cam.keyframe_insert("rotation_euler", frame=frame + dt)
     sc.frame_set(frame)
     camera.lens = lens
-    stage.setup(t, cam.location)
+    world.setup(t, cam)
     return cam
 
 
-def save_snapshot(sc, frame=808, out_path=None):
+def save_snapshot(sc, frame=560, out_path=None):
     ensure_dirs(BUILD_DIR)
     setup_frame(sc, frame)
     target = Path(out_path) if out_path else BLEND_FILE
@@ -136,7 +142,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Build and pack a hero snapshot .blend for Video 02."
     )
-    parser.add_argument("--frame", type=int, default=808, help="Snapshot frame number.")
+    parser.add_argument("--frame", type=int, default=560, help="Snapshot frame number.")
     parser.add_argument(
         "--out", default=str(BLEND_FILE), help="Output .blend path."
     )

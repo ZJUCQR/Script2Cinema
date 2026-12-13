@@ -10,7 +10,6 @@ SRC_DIR = FILM_DIR / "src"
 
 ASSETS_DIR = FILM_DIR / "assets"
 GALLERY_DIR = ASSETS_DIR / "gallery"
-DIAGRAMS_DIR = ASSETS_DIR / "diagrams"
 
 BUILD_DIR = ROOT / "build" / "video_02"
 MAPS_DIR = (
@@ -31,22 +30,22 @@ FRAME_COUNT = 1080
 DURATION_SEC = 36
 RESOLUTION = (1920, 1080)
 PREVIEW_FRAMES = (
-    12,
-    109,
-    223,
-    292,
+    15,
+    105,
+    195,
+    285,
     365,
-    415,
+    435,
     500,
-    555,
-    635,
-    723,
-    775,
-    808,
-    885,
-    955,
-    1008,
-    1063,
+    560,
+    620,
+    675,
+    718,
+    755,
+    835,
+    920,
+    990,
+    1055,
 )
 
 _FONT_CANDIDATES = {

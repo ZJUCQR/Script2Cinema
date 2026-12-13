@@ -50,7 +50,7 @@ Full HD renders produced by this pipeline live in the [GitHub Release](https://g
 | Video | Theme | Runtime | Download |
 |---|---|---|---|
 | **Video 01** | Simulation hypothesis, 3D world-space shader peel, nested cosmos | 34.00 s · 1020 frames | [`video_01.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_01.mp4) · 219 MiB |
-| **Video 02** | Alien ocean world, 1000 m tsunami escape, first-person visor HUD | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 91 MiB |
+| **Video 02** | Relativistic black hole, orbital cockpit plunge, golden 5D tesseract | 36.00 s · 1080 frames | [`video_02.mp4`](https://github.com/ZJUCQR/Script2Cinema/releases/download/release/video_02.mp4) · 116 MiB |
 
 ### Video 01
 
@@ -70,19 +70,19 @@ Macro raindrop refraction peels into CAD wireframe, pulls back into a studio mon
 
 ### Video 02
 
-An astronaut wades across a shallow alien ocean toward wreckage, recovers a flight recorder ahead of a kilometer-tall tsunami wall, seals the rear airlock, launches into orbit.
+A drop pod detaches from a rotating orbital ring, skims across a glowing accretion disk through tidal debris, breaches the horizon, emerges inside an infinite golden 5D lattice.
 
 <div align="center">
   <img src="videos/video_02/assets/gallery/contact_sheet.jpg" alt="Video 02 4x4 Contact Sheet" width="100%"/>
 </div>
 
-| F0012 | F0223 | F0365 | F0555 |
+| F0015 | F0195 | F0365 | F0500 |
 |---|---|---|---|
-| ![Video 02 F0012](videos/video_02/assets/gallery/act1_ramp.jpg) | ![Video 02 F0223](videos/video_02/assets/gallery/act1_wave.jpg) | ![Video 02 F0365](videos/video_02/assets/gallery/act2_blackbox.jpg) | ![Video 02 F0555](videos/video_02/assets/gallery/act2_sprint.jpg) |
+| ![Video 02 F0015](videos/video_02/assets/gallery/act1_orbit.jpg) | ![Video 02 F0195](videos/video_02/assets/gallery/act1_detach.jpg) | ![Video 02 F0365](videos/video_02/assets/gallery/act2_cockpit.jpg) | ![Video 02 F0500](videos/video_02/assets/gallery/act2_debris.jpg) |
 
-| F0723 | F0775 | F0808 | F0885 |
+| F0560 | F0718 | F0835 | F0990 |
 |---|---|---|---|
-| ![Video 02 F0723](videos/video_02/assets/gallery/act3_sealing.jpg) | ![Video 02 F0775](videos/video_02/assets/gallery/act3_cockpit.jpg) | ![Video 02 F0808](videos/video_02/assets/gallery/act3_ignition.jpg) | ![Video 02 F0885](videos/video_02/assets/gallery/act3_ascent.jpg) |
+| ![Video 02 F0560](videos/video_02/assets/gallery/act2_skim.jpg) | ![Video 02 F0718](videos/video_02/assets/gallery/act2_horizon.jpg) | ![Video 02 F0835](videos/video_02/assets/gallery/act3_tesseract.jpg) | ![Video 02 F0990](videos/video_02/assets/gallery/act3_singularity.jpg) |
 
 ---
 
