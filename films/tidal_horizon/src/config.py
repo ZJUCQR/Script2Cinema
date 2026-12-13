@@ -1,47 +1,53 @@
-"""Centralized filesystem paths, timeline constants, and cross-platform lookups."""
+"""Centralized paths, timeline constants, and cross-platform lookups for Tidal Horizon."""
 
 import os
 from pathlib import Path
 import shutil
 
-ROOT = Path(__file__).resolve().parent.parent
-SRC_DIR = ROOT / "src"
+FILM_DIR = Path(__file__).resolve().parent.parent
+ROOT = FILM_DIR.parent.parent
+SRC_DIR = FILM_DIR / "src"
 
-ASSETS_DIR = ROOT / "assets"
+ASSETS_DIR = FILM_DIR / "assets"
 GALLERY_DIR = ASSETS_DIR / "gallery"
-PLATES_DIR = ASSETS_DIR / "plates"
+DIAGRAMS_DIR = ASSETS_DIR / "diagrams"
 
-BUILD_DIR = ROOT / "build"
-TEXTURES_DIR = BUILD_DIR / "textures"
+BUILD_DIR = ROOT / "build" / "tidal_horizon"
+MAPS_DIR = (
+    Path(os.environ["TIDAL_MAPS_DIR"])
+    if os.environ.get("TIDAL_MAPS_DIR")
+    else BUILD_DIR / "maps"
+)
 RAW_DIR = BUILD_DIR / "raw"
 GRADED_DIR = BUILD_DIR / "graded"
 OUTPUT_DIR = ROOT / "output"
 
-BLEND_FILE = BUILD_DIR / "layer_n.blend"
-AUDIO_FILE = OUTPUT_DIR / "layer_n.wav"
-VIDEO_FILE = OUTPUT_DIR / "layer_n.mp4"
+BLEND_FILE = BUILD_DIR / "tidal_horizon.blend"
+AUDIO_FILE = OUTPUT_DIR / "tidal_horizon.wav"
+VIDEO_FILE = OUTPUT_DIR / "tidal_horizon.mp4"
 
 FPS = 30
-FRAME_COUNT = 1020
+FRAME_COUNT = 1080
+DURATION_SEC = 36
 RESOLUTION = (1920, 1080)
-PREVIEW_FRAMES = [
-    30,
-    74,
-    143,
-    270,
-    293,
-    391,
-    444,
-    532,
-    571,
-    652,
-    720,
-    762,
-    810,
-    906,
-    952,
-    1005,
-]
+PREVIEW_FRAMES = (
+    12,
+    109,
+    223,
+    292,
+    365,
+    415,
+    506,
+    631,
+    695,
+    723,
+    781,
+    804,
+    889,
+    968,
+    1002,
+    1063,
+)
 
 _FONT_CANDIDATES = {
     "mono": [
@@ -65,12 +71,12 @@ _FONT_CANDIDATES = {
 
 
 def ensure_dirs(*dirs):
-    targets = dirs or (TEXTURES_DIR, RAW_DIR, GRADED_DIR, GALLERY_DIR, OUTPUT_DIR)
+    targets = dirs or (MAPS_DIR, RAW_DIR, GRADED_DIR, GALLERY_DIR, OUTPUT_DIR)
     for directory in targets:
         directory.mkdir(parents=True, exist_ok=True)
 
 
-def find_font(style="extralight"):
+def find_font(style="mono"):
     for candidate in _FONT_CANDIDATES.get(style, []):
         if Path(candidate).is_file():
             return candidate

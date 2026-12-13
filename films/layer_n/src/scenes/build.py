@@ -1,4 +1,4 @@
-"""Assemble and pack the complete Cycles scene into build/layer_n.blend.
+"""Assemble and pack the complete Cycles scene into build/layer_n/layer_n.blend.
 
 Usage:
     blender -b --python-exit-code 1 -P src/scenes/build.py
